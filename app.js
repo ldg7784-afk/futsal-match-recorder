@@ -85,27 +85,36 @@
     }
   };
 
-  // 스토리지 저장 & 실시간 동기화 브로드캐스트 (0ms 즉시 전파)
-  function saveState() {
+  // 스토리지 저장 & 실시간 동기화 브로드캐스트 (로컬 0ms + 크로스 디바이스 클라우드 연동)
+  function buildStateData() {
+    return {
+      sessionId: State.sessionId,
+      team1Name: State.team1Name,
+      team2Name: State.team2Name,
+      team1Shots: State.team1Shots,
+      team2Shots: State.team2Shots,
+      isMatchEnded: State.isMatchEnded,
+      timer: State.timer,
+      players: State.players,
+      updatedAt: Date.now()
+    };
+  }
+
+  function saveState(syncCloud = true, immediate = true) {
     try {
-      const data = {
-        sessionId: State.sessionId,
-        team1Name: State.team1Name,
-        team2Name: State.team2Name,
-        team1Shots: State.team1Shots,
-        team2Shots: State.team2Shots,
-        isMatchEnded: State.isMatchEnded,
-        timer: State.timer,
-        players: State.players,
-        updatedAt: Date.now()
-      };
+      const data = buildStateData();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
       // 과거 세션 호환
       localStorage.setItem('futsal_session_' + State.sessionId, JSON.stringify(data));
       localStorage.setItem('futsal_current_session_id', State.sessionId);
 
-      // ★ 3개 앱(운영판, 전광판, 분석원) 즉시 브로드캐스트
+      // ★ 3개 앱(운영판, 전광판, 분석원) 동일 기기 즉시 브로드캐스트
       SyncBus.post('MATCH_UPDATE', data);
+
+      // ★ 노트북 ⇄ 태블릿 ⇄ 전광판 크로스 디바이스 클라우드 실시간 동기화
+      if (syncCloud && window.FutsalCloudSync) {
+        window.FutsalCloudSync.push('match', data, { immediate });
+      }
     } catch (e) {
       console.error(e);
     }
@@ -154,10 +163,56 @@
 
       document.getElementById('add1MinBtn').addEventListener('click', () => this.addTime(60));
       document.getElementById('add5MinBtn').addEventListener('click', () => this.addTime(300));
-      document.getElementById('newMatchSessionBtn').addEventListener('click', () => {
+      document.getElementById('newMatchSessionBtn').addEventListener('click', async () => {
         if (confirm("새로운 경기를 시작하시겠습니까?\n모든 기록과 상태가 초기화됩니다.")) {
-          localStorage.removeItem(STORAGE_KEY);
-          location.reload();
+          this.pause();
+          State.sessionId = 'match_' + Date.now();
+          State.team1Name = "1팀 (블루)";
+          State.team2Name = "2팀 (오렌지)";
+          State.team1Shots = 0;
+          State.team2Shots = 0;
+          State.isMatchEnded = false;
+          State.timer = {
+            durationSeconds: 15 * 60,
+            remainingSeconds: 15 * 60,
+            isRunning: false,
+            startedAt: null
+          };
+          State.players = JSON.parse(JSON.stringify(INITIAL_PLAYERS));
+
+          const freshData = buildStateData();
+          localStorage.setItem(STORAGE_KEY, JSON.stringify(freshData));
+          localStorage.setItem(POSSESSION_STORAGE_KEY, JSON.stringify({
+            team1Name: State.team1Name,
+            team2Name: State.team2Name,
+            team1Ms: 0,
+            team2Ms: 0,
+            pct1: 50,
+            pct2: 50,
+            activeTeam: null,
+            current1MinBucket: 1,
+            updatedAt: new Date().toISOString()
+          }));
+
+          SyncBus.post('MATCH_UPDATE', freshData);
+          if (window.FutsalCloudSync) {
+            await Promise.all([
+              window.FutsalCloudSync.pushNow('match', freshData),
+              window.FutsalCloudSync.pushNow('possession', {
+                team1Name: State.team1Name,
+                team2Name: State.team2Name,
+                team1Ms: 0,
+                team2Ms: 0,
+                pct1: 50,
+                pct2: 50,
+                activeTeam: null,
+                current1MinBucket: 1,
+                updatedAt: new Date().toISOString()
+              })
+            ]);
+          }
+          this.render();
+          OperatorManager.render();
         }
       });
     },
@@ -169,6 +224,31 @@
         timer.remainingSeconds = Math.max(0, timer.durationSeconds - elapsed);
         if (timer.remainingSeconds > 0) this.start(true);
         else this.onEnd();
+      }
+      this.render();
+    },
+
+    syncFromRemote() {
+      const timer = State.timer;
+      clearInterval(this.intervalId);
+      if (timer.isRunning && timer.remainingSeconds > 0) {
+        timer.startedAt = Date.now() - (timer.durationSeconds - timer.remainingSeconds) * 1000;
+        this.startBtn.disabled = true;
+        this.pauseBtn.disabled = false;
+        if (this.colonElem) this.colonElem.classList.remove('paused');
+        this.intervalId = setInterval(() => {
+          const elapsed = Math.floor((Date.now() - timer.startedAt) / 1000);
+          timer.remainingSeconds = Math.max(0, timer.durationSeconds - elapsed);
+          this.render();
+          saveState(false);
+          if (timer.remainingSeconds <= 0) {
+            this.onEnd();
+          }
+        }, 500);
+      } else {
+        this.startBtn.disabled = false;
+        this.pauseBtn.disabled = true;
+        if (this.colonElem) this.colonElem.classList.add('paused');
       }
       this.render();
     },
@@ -193,14 +273,14 @@
         const elapsed = Math.floor((Date.now() - timer.startedAt) / 1000);
         timer.remainingSeconds = Math.max(0, timer.durationSeconds - elapsed);
         this.render();
-        saveState();
+        saveState(false);
 
         if (timer.remainingSeconds <= 0) {
           this.onEnd();
         }
       }, 500);
 
-      saveState();
+      saveState(true, true);
     },
 
     pause() {
@@ -268,13 +348,13 @@
       document.getElementById('team1NameInput').addEventListener('input', (e) => {
         State.team1Name = e.target.value.trim() || '1팀';
         document.getElementById('team1TitleDisplay').textContent = State.team1Name;
-        saveState();
+        saveState(true, false);
       });
 
       document.getElementById('team2NameInput').addEventListener('input', (e) => {
         State.team2Name = e.target.value.trim() || '2팀';
         document.getElementById('team2TitleDisplay').textContent = State.team2Name;
-        saveState();
+        saveState(true, false);
       });
 
       // 선수 추가 모달
@@ -609,5 +689,21 @@
 
     // 3. 200ms 고속 인터벌로 점유율 실시간 스트리밍 반영
     setInterval(renderPossessionBar, 200);
+
+    // 4. 크로스 디바이스 클라우드 실시간 동기화 (노트북 ⇄ 태블릿 ⇄ 전광판)
+    if (window.FutsalCloudSync) {
+      window.FutsalCloudSync.init({
+        role: 'match',
+        theme: 'light',
+        onMatchUpdate(remoteMatch) {
+          State.initSession(remoteMatch);
+          OperatorManager.render();
+          TimerModule.syncFromRemote();
+        },
+        onPossessionUpdate() {
+          renderPossessionBar();
+        }
+      });
+    }
   });
 })();

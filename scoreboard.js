@@ -44,6 +44,9 @@
     previousPlayers: {}, // { [id]: { goals, assists } }
     previousScore1: 0,
     previousScore2: 0,
+    hasInitializedBaseline: false,
+    timerAnchor: null, // { remaining, isRunning, receivedAt, stamp }
+    possAnchor: null,  // { team1Ms, team2Ms, activeTeam, receivedAt, stamp }
     isGoalAlertActive: false,
     goalTimeoutId: null
   };
@@ -88,14 +91,21 @@
   }
 
   // =========================================================================
-  // 3. 점유율 계산 (밀리초 기반 실시간 비율)
+  // 3. 점유율 계산 (밀리초 기반 실시간 비율 + 크로스 디바이스 보간)
   // =========================================================================
   function getPossessionRatio(possData) {
     if (!possData) return { pct1: 50, pct2: 50 };
-    const t1 = possData.team1Ms || 0;
-    const t2 = possData.team2Ms || 0;
-    const sum = t1 + t2;
+    let t1 = possData.team1Ms || 0;
+    let t2 = possData.team2Ms || 0;
 
+    // 분석원이 태블릿에서 버튼을 꾹 누르고 있는 동안 전광판 바도 부드럽게 실시간 갱신
+    if (possData.activeTeam && ScoreboardRuntime.possAnchor && ScoreboardRuntime.possAnchor.activeTeam === possData.activeTeam) {
+      const elapsed = Math.min(20000, Math.max(0, Date.now() - ScoreboardRuntime.possAnchor.receivedAt));
+      if (possData.activeTeam === '1') t1 = ScoreboardRuntime.possAnchor.team1Ms + elapsed;
+      else if (possData.activeTeam === '2') t2 = ScoreboardRuntime.possAnchor.team2Ms + elapsed;
+    }
+
+    const sum = t1 + t2;
     if (sum === 0) return { pct1: 50, pct2: 50 };
 
     const pct1 = Math.round((t1 / sum) * 100);
@@ -131,12 +141,11 @@
       };
     });
 
-    // 최초 로드 시에는 애니메이션 건너뜀
-    if (ScoreboardRuntime.previousScore1 === 0 && ScoreboardRuntime.previousScore2 === 0 &&
-      Object.keys(ScoreboardRuntime.previousPlayers).length <= 10) {
-      // 초기 상태 저장
+    // 최초 로드 시에는 애니메이션 건너뛰고 기준선만 저장
+    if (!ScoreboardRuntime.hasInitializedBaseline) {
       ScoreboardRuntime.previousScore1 = totalScore1;
       ScoreboardRuntime.previousScore2 = totalScore2;
+      ScoreboardRuntime.hasInitializedBaseline = true;
       return;
     }
 
@@ -314,8 +323,12 @@
     document.getElementById('sbTeam1QuickScorers').textContent = t1Quick;
     document.getElementById('sbTeam2QuickScorers').textContent = t2Quick;
 
-    // 4. 타이머 및 경기 상태
-    const rem = match.timer?.remainingSeconds ?? 900;
+    // 4. 타이머 및 경기 상태 (크로스 디바이스 실시간 초 단위 카운트다운 지원)
+    let rem = match.timer?.remainingSeconds ?? 900;
+    if (match.timer?.isRunning && ScoreboardRuntime.timerAnchor && ScoreboardRuntime.timerAnchor.isRunning) {
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - ScoreboardRuntime.timerAnchor.receivedAt) / 1000));
+      rem = Math.max(0, ScoreboardRuntime.timerAnchor.remaining - elapsedSec);
+    }
     const m = Math.floor(rem / 60);
     const s = rem % 60;
     document.getElementById('sbClock').textContent = `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
@@ -560,8 +573,22 @@
     // 3. 최초 렌더링
     renderScoreboard();
 
-    // 4. 브로드캐스트 채널 리스너 (0ms 무지연 수신)
-    SyncBus.listen(() => {
+    // 4. 브로드캐스트 채널 리스너 (동일 기기 0ms 무지연 수신)
+    SyncBus.listen((msg) => {
+      if (msg && msg.type === 'MATCH_UPDATE' && msg.data && msg.data.timer) {
+        ScoreboardRuntime.timerAnchor = {
+          remaining: msg.data.timer.remainingSeconds ?? 900,
+          isRunning: !!msg.data.timer.isRunning,
+          receivedAt: Date.now()
+        };
+      } else if (msg && msg.type === 'POSSESSION_UPDATE' && msg.data) {
+        ScoreboardRuntime.possAnchor = {
+          team1Ms: msg.data.team1Ms || 0,
+          team2Ms: msg.data.team2Ms || 0,
+          activeTeam: msg.data.activeTeam || null,
+          receivedAt: Date.now()
+        };
+      }
       renderScoreboard();
     });
 
@@ -570,10 +597,42 @@
       renderScoreboard();
     });
 
-    // 6. 100ms 정밀 루프 (타이머 및 점유율 가로형 바 부드러운 전환)
+    // 6. 크로스 디바이스 클라우드 실시간 동기화 (노트북 ⇄ 태블릿 ⇄ 전광판)
+    if (window.FutsalCloudSync) {
+      window.FutsalCloudSync.init({
+        role: 'scoreboard',
+        theme: 'dark',
+        onMatchUpdate(remoteMatch, isInitial) {
+          if (isInitial) {
+            ScoreboardRuntime.hasInitializedBaseline = false;
+          }
+          if (remoteMatch && remoteMatch.timer) {
+            ScoreboardRuntime.timerAnchor = {
+              remaining: remoteMatch.timer.remainingSeconds ?? 900,
+              isRunning: !!remoteMatch.timer.isRunning,
+              receivedAt: Date.now()
+            };
+          }
+          renderScoreboard();
+        },
+        onPossessionUpdate(remotePoss) {
+          if (remotePoss) {
+            ScoreboardRuntime.possAnchor = {
+              team1Ms: remotePoss.team1Ms || 0,
+              team2Ms: remotePoss.team2Ms || 0,
+              activeTeam: remotePoss.activeTeam || null,
+              receivedAt: Date.now()
+            };
+          }
+          renderScoreboard();
+        }
+      });
+    }
+
+    // 7. 150ms 정밀 루프 (타이머 및 점유율 가로형 바 부드러운 전환)
     setInterval(renderScoreboard, 150);
 
-    // 7. 모달 닫기 버튼 이벤트
+    // 8. 모달 닫기 버튼 이벤트
     const closeBtn = document.getElementById('closeEndedModalBtn');
     if (closeBtn) {
       closeBtn.addEventListener('click', () => {

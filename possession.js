@@ -112,7 +112,7 @@
       // ★ 누르고 있는 동안에도 매 100ms마다 실시간 저장 및 3개 앱 전파 (바로바로 연동)
       if (now - PossessionState.lastSavedAt >= 100) {
         PossessionState.lastSavedAt = now;
-        saveToStorage();
+        saveToStorage('throttle');
         SyncBus.post('POSSESSION_UPDATE', {
           team1Ms: PossessionState.team1Ms,
           team2Ms: PossessionState.team2Ms,
@@ -158,7 +158,7 @@
       DOM.team1StateBadge.textContent = '대기 중';
     }
 
-    saveToStorage();
+    saveToStorage('immediate');
     SyncBus.post('POSSESSION_UPDATE', {
       team1Ms: PossessionState.team1Ms,
       team2Ms: PossessionState.team2Ms,
@@ -192,7 +192,7 @@
     DOM.team2StateBadge.textContent = '대기 중';
 
     renderDisplays();
-    saveToStorage();
+    saveToStorage('immediate');
     SyncBus.post('POSSESSION_UPDATE', {
       team1Ms: PossessionState.team1Ms,
       team2Ms: PossessionState.team2Ms,
@@ -234,9 +234,9 @@
   }
 
   // =========================================================================
-  // 로컬 스토리지 동기화 및 1분 주기 점유율 통계 저장
+  // 로컬 스토리지 동기화 및 크로스 디바이스 클라우드 실시간 저장
   // =========================================================================
-  function saveToStorage() {
+  function saveToStorage(syncMode = null) {
     try {
       const totalMs = PossessionState.team1Ms + PossessionState.team2Ms;
       const pct1 = totalMs > 0 ? Math.round((PossessionState.team1Ms / totalMs) * 100) : 50;
@@ -246,16 +246,30 @@
       const elapsedSec = Math.max(0, 900 - (PossessionState.matchTimerSeconds || 900));
       const current1MinBucket = Math.min(15, Math.floor(elapsedSec / 60) + 1);
 
-      localStorage.setItem(STORAGE_KEY, JSON.stringify({
+      const payload = {
         team1Name: PossessionState.team1Name,
         team2Name: PossessionState.team2Name,
-        team1Ms: PossessionState.team1Ms,
-        team2Ms: PossessionState.team2Ms,
+        team1Ms: Math.round(PossessionState.team1Ms),
+        team2Ms: Math.round(PossessionState.team2Ms),
+        activeTeam: PossessionState.activeTeam,
         pct1: pct1,
         pct2: pct2,
         current1MinBucket: current1MinBucket,
         updatedAt: new Date().toISOString()
-      }));
+      };
+
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(payload));
+
+      // ★ 크로스 디바이스 클라우드 실시간 동기화 (태블릿 ⇄ 노트북 ⇄ 전광판)
+      if (syncMode && window.FutsalCloudSync) {
+        if (syncMode === 'immediate') {
+          window.FutsalCloudSync.push('possession', payload, { immediate: true });
+        } else if (syncMode === 'throttle') {
+          window.FutsalCloudSync.push('possession', payload, { throttleMs: 900 });
+        } else if (syncMode === 'debounce') {
+          window.FutsalCloudSync.push('possession', payload, { immediate: false });
+        }
+      }
     } catch (e) {
       console.error(e);
     }
@@ -317,14 +331,14 @@
       const val = e.target.value.trim() || '1팀';
       PossessionState.team1Name = val;
       DOM.compTeam1Name.textContent = val;
-      saveToStorage();
+      saveToStorage('debounce');
     });
 
     DOM.team2NameInput.addEventListener('input', (e) => {
       const val = e.target.value.trim() || '2팀';
       PossessionState.team2Name = val;
       DOM.compTeam2Name.textContent = val;
-      saveToStorage();
+      saveToStorage('debounce');
     });
 
     // 리셋 버튼
@@ -334,7 +348,7 @@
         PossessionState.team1Ms = 0;
         PossessionState.team2Ms = 0;
         renderDisplays();
-        saveToStorage();
+        saveToStorage('immediate');
         SyncBus.post('POSSESSION_UPDATE', { team1Ms: 0, team2Ms: 0, reset: true });
       }
     });
@@ -427,5 +441,39 @@
         }
       }
     }, 200);
+
+    // 4. 크로스 디바이스 클라우드 실시간 동기화 (태블릿 ⇄ 노트북 ⇄ 전광판)
+    if (window.FutsalCloudSync) {
+      window.FutsalCloudSync.init({
+        role: 'possession',
+        theme: 'light',
+        onMatchUpdate(remoteMatch) {
+          if (!remoteMatch) return;
+          if (remoteMatch.team1Name && remoteMatch.team1Name !== PossessionState.team1Name) {
+            PossessionState.team1Name = remoteMatch.team1Name;
+            DOM.team1NameInput.value = remoteMatch.team1Name;
+            DOM.compTeam1Name.textContent = remoteMatch.team1Name;
+          }
+          if (remoteMatch.team2Name && remoteMatch.team2Name !== PossessionState.team2Name) {
+            PossessionState.team2Name = remoteMatch.team2Name;
+            DOM.team2NameInput.value = remoteMatch.team2Name;
+            DOM.compTeam2Name.textContent = remoteMatch.team2Name;
+          }
+          if (remoteMatch.timer && typeof remoteMatch.timer.remainingSeconds === 'number') {
+            PossessionState.matchTimerSeconds = remoteMatch.timer.remainingSeconds;
+          }
+          if (typeof remoteMatch.isMatchEnded === 'boolean') {
+            PossessionState.isMatchEnded = remoteMatch.isMatchEnded;
+          }
+          saveToStorage(null);
+        },
+        onPossessionUpdate(remotePoss) {
+          if (!remotePoss || PossessionState.activeTeam) return;
+          if (typeof remotePoss.team1Ms === 'number') PossessionState.team1Ms = remotePoss.team1Ms;
+          if (typeof remotePoss.team2Ms === 'number') PossessionState.team2Ms = remotePoss.team2Ms;
+          renderDisplays();
+        }
+      });
+    }
   });
 })();
