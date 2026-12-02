@@ -348,22 +348,19 @@
 
     const statusBadge = document.getElementById('sbClockStatus');
     const statusText = document.getElementById('sbClockStatusText');
-    const clockSubLabel = document.getElementById('sbClockSubLabel');
     const period = match.timer?.period || 'first_half';
 
     if (match.isMatchEnded) {
-      statusText.textContent = "FULL TIME (경기 종료)";
+      statusText.textContent = "경기 종료";
       statusBadge.style.color = "var(--danger-red)";
       statusBadge.style.borderColor = "var(--danger-red)";
-      if (clockSubLabel) clockSubLabel.textContent = "FULL TIME";
     } else if (period === 'halftime') {
-      statusText.textContent = match.timer?.isRunning ? "HALF TIME · 휴식 중" : "HALF TIME (휴식 대기)";
+      statusText.textContent = match.timer?.isRunning ? "하프타임 휴식" : "하프타임 (대기)";
       statusBadge.style.color = "var(--warning-yellow)";
       statusBadge.style.borderColor = "var(--warning-yellow)";
-      if (clockSubLabel) clockSubLabel.textContent = "HALF TIME";
     } else if (period === 'second_half') {
       if (match.timer?.isRunning) {
-        statusText.textContent = "후반전 · 2ND HALF LIVE";
+        statusText.textContent = "후반전";
         statusBadge.style.color = "var(--live-green)";
         statusBadge.style.borderColor = "var(--live-green)";
       } else {
@@ -371,10 +368,9 @@
         statusBadge.style.color = "var(--warning-yellow)";
         statusBadge.style.borderColor = "var(--warning-yellow)";
       }
-      if (clockSubLabel) clockSubLabel.textContent = "2ND HALF";
     } else {
       if (match.timer?.isRunning) {
-        statusText.textContent = "전반전 · 1ST HALF LIVE";
+        statusText.textContent = "전반전";
         statusBadge.style.color = "var(--live-green)";
         statusBadge.style.borderColor = "var(--live-green)";
       } else {
@@ -382,14 +378,16 @@
         statusBadge.style.color = "var(--warning-yellow)";
         statusBadge.style.borderColor = "var(--warning-yellow)";
       }
-      if (clockSubLabel) clockSubLabel.textContent = "1ST HALF";
     }
 
-    // 5. 볼 점유율 듀얼 가로형 그래픽 렌더링 (핵심 요구사항 5)
+    // 5. 볼 점유율 듀얼 가로형 그래픽 렌더링
     const { pct1, pct2 } = getPossessionRatio(poss);
-    document.getElementById('miniPoss1').textContent = `${pct1}%`;
-    document.getElementById('miniPoss2').textContent = `${pct2}%`;
-    document.getElementById('miniPossFill1').style.width = `${pct1}%`;
+    const mini1 = document.getElementById('miniPoss1');
+    const mini2 = document.getElementById('miniPoss2');
+    const miniFill = document.getElementById('miniPossFill1');
+    if (mini1) mini1.textContent = `${pct1}%`;
+    if (mini2) mini2.textContent = `${pct2}%`;
+    if (miniFill) miniFill.style.width = `${pct1}%`;
 
     document.getElementById('statPossVal1').textContent = `${pct1}%`;
     document.getElementById('statPossVal2').textContent = `${pct2}%`;
@@ -484,19 +482,20 @@
       chips.push(`<span class="stat-chip chip-ejected" title="퇴장 (5파울 또는 레드카드)">🟥 퇴장</span>`);
     }
 
+    const hasRealStudentNum = p.studentNum && p.studentNum !== '-' && !String(p.name || '').includes(String(p.studentNum));
+
     return `
       <div class="broadcast-player-card ${isEjected ? 'is-ejected' : ''}">
         <div class="player-jersey-box">
           <span class="jersey-num">#${p.number}</span>
-          <span class="jersey-snum">${p.studentNum || '-'}</span>
         </div>
         <div class="player-details-col">
           <div class="player-name-row">
             <span class="p-name">${p.name}</span>
-            <span class="p-student-id">(${p.studentNum || '-'})</span>
+            ${hasRealStudentNum ? `<span class="p-student-id">(${p.studentNum})</span>` : ''}
           </div>
           <div class="player-achievements-row">
-            ${chips.length > 0 ? chips.join('') : '<span style="font-size:11px; color:#475569;">출전 중</span>'}
+            ${chips.length > 0 ? chips.join('') : '<span style="font-size:10px; color:#475569;">출전 중</span>'}
           </div>
         </div>
       </div>

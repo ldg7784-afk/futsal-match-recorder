@@ -346,24 +346,26 @@ html, body {
 .match-period-badge {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  background: rgba(0, 0, 0, 0.4);
-  border: 1px solid rgba(255, 255, 255, 0.15);
-  padding: 3px 12px;
-  border-radius: 12px;
+  gap: 10px;
+  background: rgba(0, 0, 0, 0.55);
+  border: 2px solid rgba(255, 255, 255, 0.25);
+  padding: 6px 26px;
+  border-radius: 999px;
   font-family: var(--font-display);
-  font-size: 13px;
-  font-weight: 800;
-  letter-spacing: 0.08em;
+  font-size: 26px;
+  font-weight: 900;
+  letter-spacing: 0.04em;
   color: var(--live-green);
-  text-transform: uppercase;
+  line-height: 1.2;
+  margin-bottom: 4px;
 }
 
 .match-period-badge .status-indicator {
-  width: 6px;
-  height: 6px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
-  background-color: var(--live-green);
+  background-color: currentColor;
+  box-shadow: 0 0 10px currentColor;
 }
 
 .digital-scores-board {
@@ -483,21 +485,21 @@ html, body {
 .broadcast-center-stage {
   flex: 1;
   display: grid;
-  grid-template-columns: 460px 1fr 460px;
-  gap: 18px;
+  grid-template-columns: 240px 1fr 240px;
+  gap: 14px;
   min-height: 0;
   z-index: 10;
 }
 
-/* 양 사이드 패널 기본 스타일 */
+/* 양 사이드 패널 (컴팩트 반폭 설계 -> 중앙 축구장 가로 극대화) */
 .team-column-panel {
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-md);
-  padding: 14px;
+  padding: 10px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   backdrop-filter: blur(14px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
   overflow: hidden;
@@ -506,8 +508,8 @@ html, body {
 .column-panel-header {
   display: flex;
   align-items: center;
-  gap: 12px;
-  padding-bottom: 8px;
+  gap: 8px;
+  padding-bottom: 6px;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
@@ -516,9 +518,10 @@ html, body {
 }
 
 .header-color-bar {
-  width: 5px;
-  height: 38px;
+  width: 4px;
+  height: 30px;
   border-radius: 3px;
+  flex-shrink: 0;
 }
 
 .bar-blue { background: linear-gradient(180deg, var(--team-1-cyan), var(--team-1-blue)); }
@@ -528,6 +531,7 @@ html, body {
   flex: 1;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
 
 .column-panel-header.align-right-header .header-titles {
@@ -536,15 +540,18 @@ html, body {
 
 .panel-subtitle {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 9px;
   font-weight: 700;
-  letter-spacing: 0.1em;
+  letter-spacing: 0.06em;
   color: #94a3b8;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .panel-team-name {
   font-family: var(--font-display);
-  font-size: 20px;
+  font-size: 14.5px;
   font-weight: 800;
   color: #ffffff;
   white-space: nowrap;
@@ -555,12 +562,13 @@ html, body {
 .team-total-goals-badge {
   background: rgba(0, 210, 255, 0.15);
   border: 1px solid var(--team-1-cyan);
-  padding: 4px 10px;
+  padding: 2px 7px;
   border-radius: var(--radius-xs);
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
   color: #ffffff;
+  flex-shrink: 0;
 }
 
 .team-total-goals-badge.badge-orange {
@@ -568,35 +576,35 @@ html, body {
   border-color: var(--team-2-orange);
 }
 
-/* 5인 선수 카드 리스트 */
+/* 5인 선수 카드 리스트 (슬림 컴팩트형) */
 .players-card-container {
   flex: 1;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 7px;
   min-height: 0;
 }
 
 .broadcast-player-card {
   flex: 1;
-  min-height: 95px;
+  min-height: 70px;
   background: var(--panel-card-bg);
   border: 1px solid rgba(255, 255, 255, 0.07);
   border-radius: var(--radius-sm);
-  padding: 10px 14px;
+  padding: 6px 9px;
   display: flex;
   align-items: center;
-  gap: 16px;
+  gap: 9px;
   position: relative;
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
 
 .team-1-panel .broadcast-player-card {
-  border-left: 4px solid var(--team-1-cyan);
+  border-left: 3px solid var(--team-1-cyan);
 }
 
 .team-2-panel .broadcast-player-card {
-  border-right: 4px solid var(--team-2-orange);
+  border-right: 3px solid var(--team-2-orange);
   flex-direction: row-reverse;
 }
 
@@ -607,33 +615,29 @@ html, body {
 }
 
 .player-jersey-box {
-  width: 54px;
-  height: 54px;
+  width: 36px;
+  height: 36px;
   background: linear-gradient(135deg, #1e293b, #0f172a);
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: var(--radius-sm);
+  border: 1.5px solid rgba(255, 255, 255, 0.22);
+  border-radius: var(--radius-xs);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 4px 10px rgba(0, 0, 0, 0.5);
+  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
   flex-shrink: 0;
 }
 
 .jersey-num {
   font-family: var(--font-display);
-  font-size: 24px;
+  font-size: 16px;
   font-weight: 900;
   color: #ffffff;
   line-height: 1;
 }
 
 .jersey-snum {
-  font-size: 10px;
-  color: #94a3b8;
-  font-weight: 700;
-  line-height: 1;
-  margin-top: 2px;
+  display: none;
 }
 
 .player-details-col {
@@ -641,7 +645,7 @@ html, body {
   display: flex;
   flex-direction: column;
   justify-content: center;
-  gap: 4px;
+  gap: 3px;
   min-width: 0;
 }
 
@@ -653,7 +657,8 @@ html, body {
 .player-name-row {
   display: flex;
   align-items: baseline;
-  gap: 6px;
+  gap: 4px;
+  max-width: 100%;
 }
 
 .team-2-panel .player-name-row {
@@ -661,23 +666,27 @@ html, body {
 }
 
 .p-name {
-  font-size: 19px;
+  font-size: 14.5px;
   font-weight: 800;
   color: #ffffff;
-  letter-spacing: -0.01em;
+  letter-spacing: -0.02em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .p-student-id {
-  font-size: 12px;
+  font-size: 10.5px;
   color: #64748b;
   font-weight: 600;
+  flex-shrink: 0;
 }
 
 /* 활약상 뱃지 행 */
 .player-achievements-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
   flex-wrap: wrap;
 }
 
@@ -688,10 +697,10 @@ html, body {
 .stat-chip {
   display: inline-flex;
   align-items: center;
-  gap: 4px;
-  padding: 2px 7px;
+  gap: 3px;
+  padding: 1px 5px;
   border-radius: 4px;
-  font-size: 11px;
+  font-size: 10px;
   font-weight: 800;
   font-family: var(--font-display);
 }
@@ -731,10 +740,11 @@ html, body {
   background: rgba(0, 0, 0, 0.35);
   border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-sm);
-  padding: 8px 14px;
+  padding: 6px 9px;
   display: flex;
   align-items: center;
   justify-content: space-between;
+  gap: 4px;
 }
 
 .team-foul-strip.align-right-strip {
@@ -744,33 +754,35 @@ html, body {
 .foul-label-wrap {
   display: flex;
   align-items: baseline;
-  gap: 8px;
+  gap: 5px;
 }
 
 .foul-text {
   font-family: var(--font-display);
-  font-size: 11px;
+  font-size: 9.5px;
   font-weight: 700;
   color: #94a3b8;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
 }
 
 .foul-count-val {
   font-family: var(--font-display);
-  font-size: 14px;
+  font-size: 12px;
   font-weight: 800;
   color: #ffffff;
+  white-space: nowrap;
 }
 
 .foul-dots-row {
   display: flex;
   align-items: center;
-  gap: 6px;
+  gap: 4px;
 }
 
 .foul-dot {
-  width: 12px;
-  height: 12px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: rgba(255, 255, 255, 0.15);
   border: 1px solid rgba(255, 255, 255, 0.3);
@@ -852,8 +864,8 @@ html, body {
 }
 
 .court-center-circle {
-  width: 136px;
-  height: 136px;
+  width: 156px;
+  height: 156px;
   border-radius: 50%;
   top: 50%;
   left: 50%;
@@ -864,8 +876,8 @@ html, body {
 }
 
 .court-center-spot {
-  width: 9px;
-  height: 9px;
+  width: 10px;
+  height: 10px;
   border-radius: 50%;
   background: #ffffff;
 }
@@ -873,8 +885,8 @@ html, body {
 /* 페널티 에어리어 좌우 */
 .court-penalty-d {
   position: absolute;
-  width: 120px;
-  height: 220px;
+  width: 145px;
+  height: 240px;
   top: 50%;
   transform: translateY(-50%);
   border: 2px solid rgba(255, 255, 255, 0.65);
@@ -883,13 +895,13 @@ html, body {
 .penalty-left {
   left: 16px;
   border-left: none;
-  border-radius: 0 110px 110px 0;
+  border-radius: 0 120px 120px 0;
 }
 
 .penalty-right {
   right: 16px;
   border-right: none;
-  border-radius: 110px 0 0 110px;
+  border-radius: 120px 0 0 120px;
 }
 
 .penalty-spot-d {
@@ -902,8 +914,8 @@ html, body {
   transform: translateY(-50%);
 }
 
-.spot-l { left: 60px; }
-.spot-r { right: 60px; }
+.spot-l { left: 72px; }
+.spot-r { right: 72px; }
 
 /* 피치 중앙 HUD 배지 */
 .pitch-hud-overlay {
