@@ -799,15 +799,16 @@ html, body {
   gap: 14px;
 }
 
-/* 풋살 피치 (야간 스타디움 조명) */
+/* 풋살 피치 (대형 확장형 — 학교폭력예방 문구 & QR 연출 공간 확보) */
 .stadium-futsal-pitch {
-  height: 310px;
+  flex: 1;
+  min-height: 460px;
   background: radial-gradient(circle at 50% 50%, #0d5f30 0%, #094723 60%, #052c16 100%);
-  border: 2px solid rgba(255, 255, 255, 0.2);
+  border: 2px solid rgba(255, 255, 255, 0.22);
   border-radius: var(--radius-md);
   position: relative;
   overflow: hidden;
-  box-shadow: inset 0 0 50px rgba(0, 0, 0, 0.8), 0 8px 25px rgba(0, 0, 0, 0.5);
+  box-shadow: inset 0 0 60px rgba(0, 0, 0, 0.8), 0 8px 25px rgba(0, 0, 0, 0.5);
 }
 
 .pitch-grass-texture {
@@ -851,8 +852,8 @@ html, body {
 }
 
 .court-center-circle {
-  width: 90px;
-  height: 90px;
+  width: 136px;
+  height: 136px;
   border-radius: 50%;
   top: 50%;
   left: 50%;
@@ -863,8 +864,8 @@ html, body {
 }
 
 .court-center-spot {
-  width: 8px;
-  height: 8px;
+  width: 9px;
+  height: 9px;
   border-radius: 50%;
   background: #ffffff;
 }
@@ -872,8 +873,8 @@ html, body {
 /* 페널티 에어리어 좌우 */
 .court-penalty-d {
   position: absolute;
-  width: 90px;
-  height: 150px;
+  width: 120px;
+  height: 220px;
   top: 50%;
   transform: translateY(-50%);
   border: 2px solid rgba(255, 255, 255, 0.65);
@@ -882,27 +883,27 @@ html, body {
 .penalty-left {
   left: 16px;
   border-left: none;
-  border-radius: 0 80px 80px 0;
+  border-radius: 0 110px 110px 0;
 }
 
 .penalty-right {
   right: 16px;
   border-right: none;
-  border-radius: 80px 0 0 80px;
+  border-radius: 110px 0 0 110px;
 }
 
 .penalty-spot-d {
   position: absolute;
-  width: 6px;
-  height: 6px;
+  width: 7px;
+  height: 7px;
   background: #ffffff;
   border-radius: 50%;
   top: 50%;
   transform: translateY(-50%);
 }
 
-.spot-l { left: 45px; }
-.spot-r { right: 45px; }
+.spot-l { left: 60px; }
+.spot-r { right: 60px; }
 
 /* 피치 중앙 HUD 배지 */
 .pitch-hud-overlay {
@@ -987,14 +988,14 @@ html, body {
    - 가로형 듀얼 볼 점유율 그래픽 및 슈팅/유효슈팅/파울 통계 바
    ========================================================================== */
 .match-center-stats-box {
-  flex: 1;
+  flex: 0 0 auto;
   background: var(--panel-bg);
   border: 1px solid var(--panel-border);
   border-radius: var(--radius-md);
-  padding: 14px 20px;
+  padding: 14px 20px 16px;
   display: flex;
   flex-direction: column;
-  justify-content: space-around;
+  gap: 12px;
   backdrop-filter: blur(14px);
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
 }

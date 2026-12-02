@@ -291,8 +291,10 @@
     document.getElementById('sbTeam2Name').textContent = t2Name;
     document.getElementById('panelT1Name').textContent = `${t1Name} 선수 명단`;
     document.getElementById('panelT2Name').textContent = `${t2Name} 선수 명단`;
-    document.getElementById('hudTeam1').textContent = t1Name;
-    document.getElementById('hudTeam2').textContent = t2Name;
+    const hudT1 = document.getElementById('hudTeam1');
+    const hudT2 = document.getElementById('hudTeam2');
+    if (hudT1) hudT1.textContent = t1Name;
+    if (hudT2) hudT2.textContent = t2Name;
 
     // 3. 점수, 파울, 득점자 집계
     let score1 = 0, score2 = 0;
@@ -399,11 +401,13 @@
     if (inner1) inner1.textContent = pct1 >= 14 ? `${pct1}%` : '';
     if (inner2) inner2.textContent = pct2 >= 14 ? `${pct2}%` : '';
 
-    // 6. 슈팅 & 유효슈팅 & 파울 공식 통계 그래픽 (핵심 요구사항 6)
+    // 6. 총 슈팅 통계 그래픽 (총 슈팅만 표출, 유효슈팅·파울 바 제거)
     const shots1 = match.team1Shots || 0;
     const shots2 = match.team2Shots || 0;
-    document.getElementById('hudShot1').textContent = shots1;
-    document.getElementById('hudShot2').textContent = shots2;
+    const hudS1 = document.getElementById('hudShot1');
+    const hudS2 = document.getElementById('hudShot2');
+    if (hudS1) hudS1.textContent = shots1;
+    if (hudS2) hudS2.textContent = shots2;
     document.getElementById('statShotsVal1').textContent = shots1;
     document.getElementById('statShotsVal2').textContent = shots2;
 
@@ -411,22 +415,9 @@
     document.getElementById('statShotsBar1').style.width = `${Math.round((shots1 / totalShots) * 100)}%`;
     document.getElementById('statShotsBar2').style.width = `${Math.round((shots2 / totalShots) * 100)}%`;
 
-    // 유효슈팅 (득점 + 슈팅 비율 기반 정밀 추정치)
+    // 유효슈팅 (경기 종료 요약 모달용 계산 유지)
     const target1 = Math.min(shots1, score1 + Math.round((shots1 - score1) * 0.5));
     const target2 = Math.min(shots2, score2 + Math.round((shots2 - score2) * 0.5));
-    document.getElementById('statTargetVal1').textContent = target1;
-    document.getElementById('statTargetVal2').textContent = target2;
-
-    const totalTargets = Math.max(1, target1 + target2);
-    document.getElementById('statTargetBar1').style.width = `${Math.round((target1 / totalTargets) * 100)}%`;
-    document.getElementById('statTargetBar2').style.width = `${Math.round((target2 / totalTargets) * 100)}%`;
-
-    // 팀 파울 통계 바
-    document.getElementById('statFoulsVal1').textContent = fouls1;
-    document.getElementById('statFoulsVal2').textContent = fouls2;
-    const totalFouls = Math.max(1, fouls1 + fouls2);
-    document.getElementById('statFoulsBar1').style.width = `${Math.round((fouls1 / totalFouls) * 100)}%`;
-    document.getElementById('statFoulsBar2').style.width = `${Math.round((fouls2 / totalFouls) * 100)}%`;
 
     // 7. 풋살 5파울 누적 인디케이터 (풋살 핵심 룰)
     renderFoulDots('team1FoulDots', 'team1FoulsCount', fouls1);

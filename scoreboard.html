@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700;800&family=Teko:wght@600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="scoreboard.css">
+  <link rel="stylesheet" href="scoreboard.css?v=2">
 </head>
 
 <body>
@@ -164,27 +164,9 @@
               <div class="penalty-spot-d spot-r"></div>
               <div class="second-penalty-spot spot-r2" title="제2PK 스팟 (10m)"></div>
             </div>
-
-            <!-- 피치 중앙 라이브 브로드캐스트 HUD 배지 -->
-            <div class="pitch-hud-overlay">
-              <div class="hud-top-pill">
-                <span class="hud-live-beacon"></span>
-                <span>FUTSAL TACTICAL RADAR</span>
-              </div>
-              <div class="hud-versus-box">
-                <span class="hud-t1" id="hudTeam1">1팀</span>
-                <span class="hud-vs-diamond">VS</span>
-                <span class="hud-t2" id="hudTeam2">2팀</span>
-              </div>
-              <div class="hud-shots-counter">
-                <span class="hud-t1-shot"><span class="lbl">SHOTS</span> <strong id="hudShot1">0</strong></span>
-                <span class="hud-shot-div">|</span>
-                <span class="hud-t2-shot"><span class="lbl">SHOTS</span> <strong id="hudShot2">0</strong></span>
-              </div>
-            </div>
           </div>
 
-          <!-- 프리미어리그 & EA FC 스타일 공식 매치 스탯 센터 -->
+          <!-- 프리미어리그 & EA FC 스타일 공식 매치 스탯 센터 (볼 점유율 + 총 슈팅) -->
           <div class="match-center-stats-box">
             <div class="stats-box-header">
               <span class="stats-title-tag">📊 OFFICIAL MATCH STATISTICS</span>
@@ -223,38 +205,6 @@
                   <div class="dual-bar-fill bar-fill-left" id="statShotsBar1" style="width: 50%;"></div>
                   <div class="dual-bar-center-pin"></div>
                   <div class="dual-bar-fill bar-fill-right" id="statShotsBar2" style="width: 50%;"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 스탯 3: 유효 슈팅 (Shots on Target) -->
-            <div class="stat-row">
-              <div class="stat-info-line">
-                <span class="stat-val-left" id="statTargetVal1">0</span>
-                <span class="stat-name-label">⚡ SHOTS ON TARGET (유효 슈팅)</span>
-                <span class="stat-val-right" id="statTargetVal2">0</span>
-              </div>
-              <div class="stat-dual-bar-wrap">
-                <div class="dual-bar-track">
-                  <div class="dual-bar-fill bar-fill-left" id="statTargetBar1" style="width: 50%;"></div>
-                  <div class="dual-bar-center-pin"></div>
-                  <div class="dual-bar-fill bar-fill-right" id="statTargetBar2" style="width: 50%;"></div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 스탯 4: 팀 파울 (Fouls Committed) -->
-            <div class="stat-row">
-              <div class="stat-info-line">
-                <span class="stat-val-left" id="statFoulsVal1">0</span>
-                <span class="stat-name-label">🟨 FOULS COMMITTED (팀 파울)</span>
-                <span class="stat-val-right" id="statFoulsVal2">0</span>
-              </div>
-              <div class="stat-dual-bar-wrap">
-                <div class="dual-bar-track">
-                  <div class="dual-bar-fill bar-fill-left" id="statFoulsBar1" style="width: 50%;"></div>
-                  <div class="dual-bar-center-pin"></div>
-                  <div class="dual-bar-fill bar-fill-right" id="statFoulsBar2" style="width: 50%;"></div>
                 </div>
               </div>
             </div>
@@ -484,7 +434,7 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="scoreboard.js?v=3"></script>
+  <script src="scoreboard.js?v=4"></script>
 </body>
 
 </html>

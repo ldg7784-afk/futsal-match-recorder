@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700;800&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="possession.css">
+  <link rel="stylesheet" href="possession.css?v=2">
   <style>
     .poss-match-pill {
       display: inline-flex;
@@ -25,11 +25,13 @@
       color: #1d4ed8;
       border: 1px solid #bfdbfe;
     }
+
     .poss-match-pill.is-locked {
       background: #ecfdf5;
       color: #047857;
       border-color: #6ee7b7;
     }
+
     .team-name-input.locked-team-input {
       pointer-events: none;
       cursor: default;
@@ -70,8 +72,8 @@
       <section class="team-touch-card team-1-touch" id="team1TouchCard">
         <div class="team-card-top">
           <div class="team-name-row">
+            <span class="team-tag team-tag-1">TEAM 1</span>
             <input type="text" id="team1NameInput" class="team-name-input" value="1팀 (블루)" title="클릭하여 팀명 변경 가능">
-            <span class="team-tag">TEAM 1</span>
           </div>
           <span class="touch-state-badge" id="team1StateBadge">대기 중</span>
         </div>
@@ -98,8 +100,8 @@
       <section class="team-touch-card team-2-touch" id="team2TouchCard">
         <div class="team-card-top">
           <div class="team-name-row">
+            <span class="team-tag team-tag-2">TEAM 2</span>
             <input type="text" id="team2NameInput" class="team-name-input" value="2팀 (오렌지)" title="클릭하여 팀명 변경 가능">
-            <span class="team-tag">TEAM 2</span>
           </div>
           <span class="touch-state-badge" id="team2StateBadge">대기 중</span>
         </div>
