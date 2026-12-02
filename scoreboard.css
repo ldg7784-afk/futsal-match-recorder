@@ -451,8 +451,8 @@ body {
   min-height: 0;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 0 14px;
+  gap: 11px;
+  padding: 0 12px;
   border-radius: 16px;
   background: rgba(255, 255, 255, 0.04);
 }
@@ -464,14 +464,14 @@ body {
 
 .player-no {
   flex-shrink: 0;
-  width: 60px;
-  height: 60px;
-  border-radius: 16px;
+  width: 50px;
+  height: 50px;
+  border-radius: 13px;
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 32px;
+  font-size: 27px;
   letter-spacing: -0.04em;
   color: #fff;
 }
@@ -480,14 +480,16 @@ body {
 .lineup-2 .player-no { background: var(--t2); color: var(--on-t2); }
 
 .player-text {
+  flex: 1;
   min-width: 0;
 }
 
 .player-name {
   font-weight: 800;
-  font-size: 34px;
+  font-size: 26px;
   line-height: 1.15;
-  letter-spacing: -0.03em;
+  letter-spacing: -0.04em;
+  font-variant-numeric: tabular-nums;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
