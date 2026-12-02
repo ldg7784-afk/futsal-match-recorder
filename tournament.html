@@ -61,7 +61,7 @@
           </p>
         </div>
         <div class="admin-header-actions">
-          <a href="https://docs.google.com/spreadsheets/d/1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0/edit?resourcekey=&gid=541552316#gid=541552316" target="_blank" class="btn-secondary">
+          <a href="https://docs.google.com/spreadsheets/d/1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0/edit?gid=541552316#gid=541552316" target="_blank" class="btn-secondary">
             📊 신청 구글시트 열기 ↗
           </a>
           <button type="button" id="copyStudentLinkBtn" class="btn-secondary">
@@ -75,62 +75,34 @@
       <div id="studentLinkCopyFeedback" class="copy-feedback-text"></div>
       <div id="automatedTestResultBox" class="test-result-panel hidden"></div>
 
-      <!-- 2단 구성: [좌] 구글시트 남자부 8팀 정리 보드 | [우] 남자부 대진 추첨 -->
+      <!-- 2단 구성: [좌] 구글시트 자동 연동 남자부 8팀 명단 | [우] 남자부 대진 추첨 -->
       <div class="teacher-two-col-grid">
-        <!-- 좌측 카드: 구글시트 연동 + 남자부(8팀) 신청 팀 정리 -->
+        <!-- 좌측 카드: 구글시트 자동 연동 남자부(8팀) 신청 팀 명단 ('팀 이름' 셀만 자동 추출) -->
         <div class="teacher-sub-card">
           <div class="sub-card-header-line">
-            <h3 class="sub-card-title">📋 구글시트 신청 팀 정리 (남자부 8팀)</h3>
-            <button type="button" id="fetchGoogleSheetBtn" class="btn-primary">
-              🔄 구글시트에서 팀 불러오기
-            </button>
-          </div>
-
-          <div class="sheet-url-row">
-            <input
-              type="url"
-              id="googleSheetUrlInput"
-              class="sheet-url-input"
-              value="https://docs.google.com/spreadsheets/d/1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0/edit?resourcekey=&gid=541552316#gid=541552316"
-              title="연동할 구글시트 주소"
-            >
+            <h3 class="sub-card-title">📋 남자부 신청 팀 명단 (시트 자동 연동)</h3>
+            <span id="sheetAutoSyncBadge" class="division-count-pill count-ok" style="font-size: 11.5px;">🔄 자동 연동 중...</span>
           </div>
 
           <div id="teamValidationStatusBox" class="validation-alert-box neutral"></div>
 
-          <!-- 남자부 8팀 정리 보드 (여자부 취소로 남자부 단독 진행) -->
+          <!-- 남자부 8팀 정리 보드 ('팀 이름' 셀에서 이름만 자동 반영) -->
           <div class="gender-organized-board" style="grid-template-columns: 1fr;">
             <div class="gender-division-column male-division-box">
               <div class="division-box-header">
-                <span class="division-title">🟦 남자부 신청 팀 (8강 토너먼트)</span>
+                <span class="division-title">🟦 남자부 신청 팀 (구글시트 ‘팀 이름’ 자동 반영)</span>
                 <span id="maleTeamCountBadge" class="division-count-pill count-bad">0 / 8팀</span>
               </div>
               <ul id="maleTeamsOrganizedList" class="organized-team-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.45rem;"></ul>
 
-              <div class="sample-test-btns-row" style="margin-top: 0.65rem; padding-top: 0.5rem; border-top: 1px dashed #cbd5e1;">
-                <button type="button" id="clearSheetTeamsBtn" class="btn-chip">
-                  🗑️ 비우기 (0팀 대기)
-                </button>
+              <div class="sample-test-btns-row" style="margin-top: 0.65rem; padding-top: 0.5rem; border-top: 1px dashed #cbd5e1; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:0.4rem;">
+                <span style="font-size: 11.5px; color: #64748b;">※ 별도 불러오기 없이 15초마다 구글시트 ‘팀 이름’ 열을 자동 갱신합니다.</span>
                 <button type="button" id="loadSample12TeamsBtn" class="btn-chip">
                   🧪 연습용 샘플 8팀
-                </button>
-                <button type="button" id="loadInvalidTeamsTestBtn" class="btn-chip btn-chip-warn">
-                  ⚠️ 부족(7팀) 테스트
                 </button>
               </div>
             </div>
           </div>
-
-          <details class="csv-paste-details">
-            <summary>⚙️ 컬럼명 매핑 설정 또는 시트 복사(Ctrl+C) 직접 붙여넣기</summary>
-            <div class="col-map-row" style="margin-top: 0.45rem;">
-              <label>이름 컬럼 <input type="text" id="colMapName" value="이름"></label>
-              <label>학번 컬럼 <input type="text" id="colMapStudentId" value="학번"></label>
-              <label>팀명 컬럼 <input type="text" id="colMapTeamName" value="팀명"></label>
-              <label>성별 컬럼 <input type="text" id="colMapGender" value="성별"></label>
-            </div>
-            <textarea id="googleSheetCsvPasteInput" rows="3" placeholder="구글시트에서 신청 행들을 드래그 복사(Ctrl+C)한 뒤 여기에 붙여넣고(Ctrl+V) 위 [구글시트에서 팀 불러오기] 버튼을 누르면 즉시 반영됩니다."></textarea>
-          </details>
         </div>
 
         <!-- 우측 카드: 남자부 대진 추첨 콘솔 -->
@@ -283,6 +255,6 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="tournament.js?v=2"></script>
+  <script src="tournament.js?v=3"></script>
 </body>
 </html>

@@ -16,7 +16,7 @@
   'use strict';
 
   const DEFAULT_GOOGLE_SHEET_URL =
-    'https://docs.google.com/spreadsheets/d/1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0/edit?resourcekey=&gid=541552316#gid=541552316';
+    'https://docs.google.com/spreadsheets/d/1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0/edit?gid=541552316#gid=541552316';
   const DEFAULT_SHEET_ID = '1c-_A-UnDxHvvDTFOLTwIyyV0trYpZ18j62o_BWRAue0';
   const DEFAULT_GID = '541552316';
 
@@ -45,46 +45,28 @@
       if (!rawRow || typeof rawRow !== 'object') return null;
 
       const keys = Object.keys(rawRow);
-      const teamNameCol = this.findMatchingKey(keys, [
-        columnMap.teamName, '팀명', '팀 이름', '팀이름', '팀', '참가팀', '신청팀', 'teamName', 'team'
-      ]);
+      // '팀 이름' 셀 우선 탐색 (대표/팀원/선수/학번/연락처 열은 제외)
+      const teamCandidateKeys = keys.filter(k => !/대표|팀원|선수|학번|연락처|전화|타임스탬프|timestamp/i.test(k));
+      const teamNameCol =
+        this.findMatchingKey(teamCandidateKeys, ['팀 이름', '팀이름', columnMap.teamName, '팀명', '참가팀', '신청팀', 'teamName', 'team']) ||
+        this.findMatchingKey(keys, ['팀 이름', '팀이름', '팀명']);
+
       const genderCol = this.findMatchingKey(keys, [
         columnMap.gender, '성별', '부문', '참가부문', '참가 부문', '남/여', '남여', '종별', 'gender'
       ]);
 
-      let rawTeamName = teamNameCol ? String(rawRow[teamNameCol] ?? '').trim() : '';
-      let rawGender = genderCol ? String(rawRow[genderCol] ?? '').trim() : '';
-
-      if (!rawGender) {
-        for (const k of keys) {
-          const v = String(rawRow[k] ?? '').trim();
-          if (this.normalizeGender(v) !== '미분류') {
-            rawGender = v;
-            break;
-          }
-        }
-      }
-      if (!rawTeamName) {
-        for (const k of keys) {
-          // 대표 선수, 선수1~7, 이름, 학번 등은 팀명 후보에서 제외
-          if (/타임스탬프|timestamp|학번|이름|성명|연락처|전화|성별|부문|대표|선수/i.test(k)) continue;
-          const v = String(rawRow[k] ?? '').trim();
-          if (v && this.normalizeGender(v) === '미분류' && !/^\d{4,}/.test(v)) {
-            rawTeamName = v;
-            break;
-          }
-        }
-      }
+      const rawTeamName = teamNameCol ? String(rawRow[teamNameCol] ?? '').trim() : '';
+      const rawGender = genderCol ? String(rawRow[genderCol] ?? '').trim() : '';
 
       // 헤더 행 자체가 데이터로 들어온 경우 제외
-      if (/^(팀명|팀 이름|참가팀|신청팀|team)$/i.test(rawTeamName)) return null;
+      if (!rawTeamName || /^(팀명|팀 이름|팀이름|참가팀|신청팀|team)$/i.test(rawTeamName)) return null;
 
       const normalizedGender = this.normalizeGender(rawGender);
       const safeTeamName = this.sanitizeTeamName(rawTeamName);
 
       if (!safeTeamName) return null;
 
-      // ★ 선수 명단 추출 규칙: '대표 선수' 컬럼은 제외하고 '선수1' ~ '선수7'만 선수로 등록 (대표 선수도 선수1~7에 포함됨)
+      // 경기 기록 운영원 연동을 위한 선수1~7 보조 추출 (대진표 화면에는 팀 이름만 노출)
       const rosterPlayers = this.extractPlayers1To7Only(rawRow);
 
       return {
@@ -243,7 +225,7 @@
     defaultColumnMap: {
       studentName: '이름',
       studentId: '학번',
-      teamName: '팀명',
+      teamName: '팀 이름',
       gender: '성별'
     },
 
@@ -373,35 +355,62 @@
     },
 
     /**
-     * 원격 구글시트에서 실시간으로 신청 팀 목록을 불러옵니다 (신청 팀이 0팀이어도 그대로 0팀으로 반영!).
+     * 원격 구글시트에서 자동으로 신청 팀('팀 이름' 셀)을 불러옵니다.
+     * 1차: 서버리스 프록시(/api/sheet, CORS 무관·RFC4180 CSV 파싱)
+     * 2차: Google Visualization JSONP 폴백
      */
-    async fetchFromGoogleSheetUrl(sheetUrl, customColumnMap = {}) {
-      RoleAuthModule.assertTeacherPermission('구글시트 URL에서 신청 팀 불러오기');
+    async fetchFromGoogleSheetUrl(sheetUrl = DEFAULT_GOOGLE_SHEET_URL, customColumnMap = {}) {
+      const { sheetId, gid } = this.parseSheetIds(sheetUrl);
 
-      // 1차 시도: Google Visualization JSONP (0팀인 빈 시트도 정상 반환)
+      // 1차 시도: Vercel 서버리스 프록시 (/api/sheet)
+      try {
+        const apiRes = await fetch(`/api/sheet?sheetId=${encodeURIComponent(sheetId)}&gid=${encodeURIComponent(gid)}&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (apiRes.ok) {
+          const json = await apiRes.json();
+          if (json && json.success && Array.isArray(json.rows)) {
+            const out = this.extractAndValidateTeams(json.rows, customColumnMap, '구글시트 자동 연동 완료');
+            out.sheetPublic = true;
+            return out;
+          }
+          if (json && json.error === 'SHEET_PRIVATE') {
+            const err = new Error(json.message);
+            err.code = 'SHEET_PRIVATE';
+            throw err;
+          }
+        }
+      } catch (err) {
+        if (err && err.code === 'SHEET_PRIVATE') {
+          // 비공개 시트라도 브라우저가 구글 로그인 상태일 수 있으므로 JSONP 1회 추가 시도
+          try {
+            const jsonpRows = await this.fetchViaJsonp(sheetUrl);
+            if (Array.isArray(jsonpRows)) {
+              const out = this.extractAndValidateTeams(jsonpRows, customColumnMap, '구글시트 자동 연동 완료');
+              out.sheetPublic = true;
+              return out;
+            }
+          } catch (_) {}
+          throw err;
+        }
+      }
+
+      // 2차 시도: Google Visualization JSONP
       try {
         const jsonpRows = await this.fetchViaJsonp(sheetUrl);
         if (Array.isArray(jsonpRows)) {
-          return this.extractAndValidateTeams(jsonpRows, customColumnMap, '구글시트 실시간 연동 완료');
+          const out = this.extractAndValidateTeams(jsonpRows, customColumnMap, '구글시트 자동 연동 완료');
+          out.sheetPublic = true;
+          return out;
         }
-      } catch (_) {
-        // 2차 시도로 폴백
-      }
+      } catch (_) {}
 
-      // 2차 시도: CSV Export Fetch
-      const csvUrl = this.toCsvExportUrl(sheetUrl);
-      const response = await fetch(csvUrl, { method: 'GET', cache: 'no-store' });
-      const text = await response.text();
-
-      if (!response.ok || text.includes('<!DOCTYPE html>') || text.includes('show-login-page')) {
-        throw new Error(
-          '현재 구글시트가 비공개(로그인 필요) 상태이거나 아직 신청 데이터가 없습니다.\n\n' +
-          '💡 실시간 자동 연동을 위해 구글시트 우측 상단 [공유] → 일반 액세스를 [링크가 있는 모든 사용자 (뷰어)]로 설정해 주세요.'
-        );
-      }
-
-      const rows = this.parseCsvText(text);
-      return this.extractAndValidateTeams(rows, customColumnMap, '구글시트 실시간 연동 완료');
+      const err = new Error(
+        '구글시트가 비공개 상태입니다. 시트 우측 상단 [공유] → 일반 액세스를 [링크가 있는 모든 사용자 (뷰어)]로 변경하면 자동으로 팀 명단을 가져옵니다.'
+      );
+      err.code = 'SHEET_PRIVATE';
+      throw err;
     },
 
     extractAndValidateTeams(rawRows, customColumnMap = {}, sourceLabel = '') {
@@ -444,8 +453,8 @@
         message = `검증 완료: 남자부 8팀 신청이 모두 확인되었습니다!`;
         guide = `우측의 [🎲 남자부(8팀) 8강 대진 추첨하기] 버튼을 눌러 8강 토너먼트 대진표를 생성하세요.`;
       } else if (maleTeams.length === 0) {
-        message = `남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 0팀 (구글시트 신청 대기 중)`;
-        guide = `학생들이 구글폼(구글시트)에 신청을 완료한 뒤 [🔄 구글시트에서 팀 불러오기]를 누르면 남자부 8팀 칸에 자동으로 채워집니다.`;
+        message = `남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 0팀 (구글시트 자동 대기 중)`;
+        guide = `구글시트 ‘팀 이름’ 열에 신청이 들어오면 별도 클릭 없이 15초마다 자동으로 명단에 채워집니다.`;
       } else {
         message = `남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 ${maleTeams.length}팀`;
         const diff = 8 - maleTeams.length;
@@ -907,27 +916,14 @@
       this.bindEvents();
       this.renderAll();
 
-      // 페이지 열릴 때 지정된 구글시트에서 실제 신청 데이터 자동 조회
-      if (RoleAuthModule.currentRole === 'teacher') {
-        try {
-          const sheetUrl = document.getElementById('googleSheetUrlInput')?.value || DEFAULT_GOOGLE_SHEET_URL;
-          const liveRes = await SheetSyncModule.fetchFromGoogleSheetUrl(sheetUrl, this.readColumnMapInputs());
-          if (liveRes) {
-            TournamentStore.state.validationResult = liveRes;
-            // 만약 시트에 실제로 신청한 팀이 0팀이면 대진표도 미추첨 빈 대진표 상태로 유지
-            if (liveRes.totalCount === 0 && !TournamentStore.state.seed) {
-              TournamentStore.state.teams = [];
-              TournamentStore.state.maleTeams = [];
-              TournamentStore.state.femaleTeams = [];
-              TournamentStore.state.matches = BracketGeneratorModule.createEmptyBracketSkeleton();
-            }
-            TournamentStore.save();
-            this.renderAll();
-          }
-        } catch (_) {
-          // 시트가 비공개이거나 아직 응답이 없으면 0팀 대기 상태 유지
+      // 페이지 열릴 때 지정된 구글시트에서 자동으로 '팀 이름' 명단 조회 + 15초 주기 자동 갱신
+      this.syncFromGoogleSheetAuto();
+      if (this._sheetPollId) clearInterval(this._sheetPollId);
+      this._sheetPollId = setInterval(() => {
+        if (!document.hidden) {
+          this.syncFromGoogleSheetAuto();
         }
-      }
+      }, 15000);
 
       if (TournamentSyncBus.channel) {
         TournamentSyncBus.channel.addEventListener('message', (ev) => {
@@ -1177,12 +1173,74 @@
       });
     },
 
+    async syncFromGoogleSheetAuto() {
+      const badge = document.getElementById('sheetAutoSyncBadge');
+      const setBadge = (text, ok) => {
+        if (!badge) return;
+        badge.textContent = text;
+        badge.className = 'division-count-pill ' + (ok ? 'count-ok' : 'count-warn');
+      };
+
+      try {
+        const prevRole = RoleAuthModule.currentRole;
+        RoleAuthModule.currentRole = 'teacher';
+        let liveRes = null;
+        try {
+          liveRes = await SheetSyncModule.fetchFromGoogleSheetUrl(DEFAULT_GOOGLE_SHEET_URL, this.readColumnMapInputs());
+        } finally {
+          RoleAuthModule.currentRole = prevRole;
+        }
+
+        if (liveRes) {
+          const prevNames = (TournamentStore.state.validationResult?.maleTeams || []).map(t => t.teamName).join('|');
+          const nextNames = (liveRes.maleTeams || []).map(t => t.teamName).join('|');
+          const isSampleLoaded = TournamentStore.state.validationResult?.sourceLabel?.includes('샘플');
+
+          // 연습용 샘플을 일부러 불러온 상태가 아니고 실제 시트와 다르면 자동 반영
+          if (!isSampleLoaded || liveRes.totalCount > 0) {
+            TournamentStore.state.validationResult = liveRes;
+            if (liveRes.totalCount === 0 && !TournamentStore.state.seed) {
+              TournamentStore.state.teams = [];
+              TournamentStore.state.maleTeams = [];
+              TournamentStore.state.femaleTeams = [];
+              TournamentStore.state.matches = BracketGeneratorModule.createEmptyBracketSkeleton();
+            }
+            if (prevNames !== nextNames) {
+              TournamentStore.save();
+            }
+            this.renderAll();
+          }
+          setBadge(`✅ 자동 연동됨 (${new Date().toLocaleTimeString('ko-KR', { hour: '2-digit', minute: '2-digit' })})`, true);
+        }
+      } catch (err) {
+        if (err && err.code === 'SHEET_PRIVATE') {
+          setBadge('🔒 시트 공유 설정 필요', false);
+          const curVal = TournamentStore.state.validationResult;
+          if (!curVal || curVal.totalCount === 0) {
+            const prevRole = RoleAuthModule.currentRole;
+            RoleAuthModule.currentRole = 'teacher';
+            try {
+              const emptyRes = SheetSyncModule.extractAndValidateTeams([], {}, '구글시트 공유 대기');
+              emptyRes.message = '구글시트가 현재 비공개(로그인 필요) 상태입니다.';
+              emptyRes.guide = '구글시트 우측 상단 [공유] → 일반 액세스를 [링크가 있는 모든 사용자 (뷰어)]로 1회만 설정해 주시면 별도 클릭 없이 팀 명단이 자동 연동됩니다.';
+              TournamentStore.state.validationResult = emptyRes;
+              this.renderAll();
+            } finally {
+              RoleAuthModule.currentRole = prevRole;
+            }
+          }
+        } else {
+          setBadge('🔄 재연결 대기 중', false);
+        }
+      }
+    },
+
     readColumnMapInputs() {
       return {
-        studentName: document.getElementById('colMapName')?.value.trim() || '이름',
-        studentId: document.getElementById('colMapStudentId')?.value.trim() || '학번',
-        teamName: document.getElementById('colMapTeamName')?.value.trim() || '팀명',
-        gender: document.getElementById('colMapGender')?.value.trim() || '성별'
+        studentName: '이름',
+        studentId: '학번',
+        teamName: '팀 이름',
+        gender: '성별'
       };
     },
 
