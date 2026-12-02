@@ -822,15 +822,7 @@
       }
 
       if (total === 0) {
-        feedEl.innerHTML = `
-          <div class="slogan-empty-card">
-            <div class="slogan-empty-title">🛡️ 학교폭력예방 한마디를 남겨주세요!</div>
-            <div class="slogan-empty-sub">
-              오른쪽 아래 <strong>QR코드</strong>를 스캔해 <strong>학번 · 이름 · 예방문구</strong>를 적으면<br>
-              이 축구장 화면에 실시간으로 바로 올라옵니다 ✨
-            </div>
-          </div>
-        `;
+        feedEl.innerHTML = '';
         return;
       }
 
