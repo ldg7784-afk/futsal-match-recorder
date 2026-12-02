@@ -143,6 +143,10 @@
       return this.data;
     },
 
+    isBracketLocked() {
+      return Boolean(this.data && this.data.isBracketLocked);
+    },
+
     getTeamById(teamId) {
       if (!teamId || !this.data) return null;
       const list = Array.isArray(this.data.teams) ? this.data.teams : [];
@@ -460,12 +464,32 @@
     TournamentBridge.load();
 
     const activeInfo = TournamentBridge.getMatchInfo(State.activeMatchId);
+    const isLocked = TournamentBridge.isBracketLocked();
+
+    const lockChip = document.getElementById('matchBracketLockedChip');
+    if (lockChip) {
+      lockChip.classList.toggle('hidden', !isLocked);
+    }
+
     if (infoPill) {
       const ruleText = activeInfo.isFinal
         ? '전후반 15:00 (총 30분) · 휴식 2:30'
         : '전후반 7:30 (총 15분) · 휴식 1:00';
       infoPill.textContent = `${activeInfo.matchLabel} · ${ruleText}`;
       infoPill.classList.toggle('is-final', activeInfo.isFinal);
+    }
+
+    // 대진표 확정 고정 시 팀명 입력칸 자동 잠금
+    const t1Input = document.getElementById('team1NameInput');
+    const t2Input = document.getElementById('team2NameInput');
+    if (t1Input && t2Input) {
+      t1Input.readOnly = isLocked;
+      t2Input.readOnly = isLocked;
+      t1Input.classList.toggle('locked-team-input', isLocked);
+      t2Input.classList.toggle('locked-team-input', isLocked);
+      const tip = isLocked ? '대진표 확정으로 공식 팀명이 고정되었습니다' : '팀 이름을 변경할 수 있습니다';
+      t1Input.title = tip;
+      t2Input.title = tip;
     }
 
     grid.innerHTML = TOURNAMENT_MATCH_SLOTS.map(slot => {
@@ -776,14 +800,22 @@
         }
       });
 
-      // 1팀 / 2팀 이름 실시간 편집
+      // 1팀 / 2팀 이름 실시간 편집 (대진표 확정 고정 시 변경 불가)
       document.getElementById('team1NameInput').addEventListener('input', (e) => {
+        if (TournamentBridge.isBracketLocked()) {
+          e.target.value = State.team1Name;
+          return;
+        }
         State.team1Name = e.target.value.trim() || '1팀';
         document.getElementById('team1TitleDisplay').textContent = State.team1Name;
         saveState(true, false);
       });
 
       document.getElementById('team2NameInput').addEventListener('input', (e) => {
+        if (TournamentBridge.isBracketLocked()) {
+          e.target.value = State.team2Name;
+          return;
+        }
         State.team2Name = e.target.value.trim() || '2팀';
         document.getElementById('team2TitleDisplay').textContent = State.team2Name;
         saveState(true, false);
@@ -1093,12 +1125,32 @@
       selectTournamentMatch('M_M1');
     }
 
+    // 대진표가 확정 고정되면 현재 경기 팀명/로스터도 확정 대진으로 즉시 동기화
+    function syncActiveMatchWithLockedBracket() {
+      TournamentBridge.load();
+      renderMatchSelector();
+      if (!TournamentBridge.isBracketLocked()) return;
+
+      const info = TournamentBridge.getMatchInfo(State.activeMatchId);
+      if (info.isAssigned && (State.team1Id !== info.teamAId || State.team2Id !== info.teamBId || State.team1Name !== info.teamAName || State.team2Name !== info.teamBName)) {
+        const hasAnyStats = (State.players || []).some(p => (p.goals || 0) > 0 || (p.assists || 0) > 0 || (p.fouls || 0) > 0);
+        State.team1Id = info.teamAId;
+        State.team2Id = info.teamBId;
+        State.team1Name = info.teamAName;
+        State.team2Name = info.teamBName;
+        if (!hasAnyStats) {
+          State.players = buildPlayersFromTournamentTeams(info.teamA, info.teamB);
+        }
+        OperatorManager.render();
+        saveState(true, true);
+      }
+    }
+
     // 1. 동일 기기 브로드캐스트 수신
     SyncBus.listen((msg) => {
       if (!msg) return;
-      if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'MATCH_CONFIRMED_EVENT') {
-        TournamentBridge.load();
-        renderMatchSelector();
+      if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'TOURNAMENT_LOCKED' || msg.type === 'MATCH_CONFIRMED_EVENT') {
+        syncActiveMatchWithLockedBracket();
       }
     });
 
@@ -1113,8 +1165,7 @@
           renderMatchSelector();
         }
       } else if (e.key === TOURNAMENT_STORAGE_KEY) {
-        TournamentBridge.load();
-        renderMatchSelector();
+        syncActiveMatchWithLockedBracket();
       }
     });
 
@@ -1130,8 +1181,7 @@
           renderMatchSelector();
         },
         onTournamentUpdate() {
-          TournamentBridge.load();
-          renderMatchSelector();
+          syncActiveMatchWithLockedBracket();
         }
       });
     }

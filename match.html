@@ -324,6 +324,27 @@
       color: #92400e !important;
       border-color: #fcd34d !important;
     }
+    .team-name-input.locked-team-input {
+      background: transparent;
+      border-color: transparent !important;
+      cursor: default;
+      pointer-events: none;
+    }
+    .bracket-lock-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 3px 9px;
+      border-radius: 999px;
+      background: #ecfdf5;
+      color: #047857;
+      border: 1px solid #6ee7b7;
+    }
+    .bracket-lock-chip.hidden {
+      display: none;
+    }
   </style>
 </head>
 <body>
@@ -357,6 +378,7 @@
         <div class="match-selector-title-wrap">
           <span class="match-selector-heading">🏆 남자부 경기 선택 (대진표 연동)</span>
           <span id="activeMatchInfoPill" class="active-match-info-pill">남자부 8강 제1경기 · 전후반 7:30 / 휴식 1:00</span>
+          <span id="matchBracketLockedChip" class="bracket-lock-chip hidden">🔒 대진 확정 고정됨</span>
         </div>
         <div style="display:flex; gap:0.4rem; align-items:center;">
           <a href="tournament.html" target="_blank" class="btn-chip" style="text-decoration:none; font-weight:600;">
@@ -540,6 +562,6 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="app.js?v=4"></script>
+  <script src="app.js?v=5"></script>
 </body>
 </html>

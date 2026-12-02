@@ -843,6 +843,8 @@
       validationResult: null,
       tournament: null,
       seed: null,
+      isBracketLocked: false,
+      bracketLockedAt: null,
       teams: [],
       maleTeams: [],
       femaleTeams: [],
@@ -1039,6 +1041,10 @@
 
       // (선택) 샘플 8팀(남자부) 연습용 채우기
       document.getElementById('loadSample12TeamsBtn')?.addEventListener('click', () => {
+        if (TournamentStore.state.isBracketLocked) {
+          alert('대진표가 확정 고정되어 변경할 수 없습니다.');
+          return;
+        }
         try {
           const colMap = this.readColumnMapInputs();
           const res = SheetSyncModule.extractAndValidateTeams(
@@ -1054,26 +1060,13 @@
         }
       });
 
-      // (선택) 부족(남7) 오류 테스트
-      document.getElementById('loadInvalidTeamsTestBtn')?.addEventListener('click', () => {
-        try {
-          const colMap = this.readColumnMapInputs();
-          const res = SheetSyncModule.extractAndValidateTeams(
-            SheetSyncModule.SAMPLE_INVALID_ROWS,
-            colMap,
-            '오류 검증용 데이터(남자부 7팀)'
-          );
-          TournamentStore.state.validationResult = res;
-          TournamentStore.save();
-          this.renderAll();
-        } catch (err) {
-          alert(err.message);
-        }
-      });
-
-      // 대진 추첨 실행 (남자부 8강 토너먼트)
+      // 대진 추첨 실행 (남자부 8강 토너먼트 — 확정 전까지 무작위 재추첨 가능)
       const executeDraw = () => {
         try {
+          if (TournamentStore.state.isBracketLocked) {
+            alert('이미 대진표가 최종 확정되어 재추첨할 수 없습니다.');
+            return;
+          }
           const val = TournamentStore.state.validationResult;
           if (!val || !val.isValid) {
             alert(val ? val.message : '먼저 남자부 8팀 신청이 모두 완료되어야 대진 추첨이 가능합니다.');
@@ -1082,6 +1075,8 @@
           const generated = BracketGeneratorModule.generateTournament(val.teams);
           TournamentStore.state.tournament = generated.tournament;
           TournamentStore.state.seed = generated.seed;
+          TournamentStore.state.isBracketLocked = false;
+          TournamentStore.state.bracketLockedAt = null;
           TournamentStore.state.teams = generated.teams;
           TournamentStore.state.maleTeams = generated.maleTeams;
           TournamentStore.state.femaleTeams = [];
@@ -1096,6 +1091,35 @@
       };
 
       document.getElementById('drawSeedsAndGenerateBtn')?.addEventListener('click', () => executeDraw());
+
+      // 🔒 대진표 최종 확정 (고정) — 확정 후 변경 불가, 운영판/점유율 분석원 고정 연동
+      document.getElementById('confirmBracketLockBtn')?.addEventListener('click', () => {
+        try {
+          RoleAuthModule.assertTeacherPermission('대진표 최종 확정');
+          if (TournamentStore.state.isBracketLocked) return;
+          const matches = TournamentStore.state.matches || [];
+          const hasDrawnR1 = matches.some(m => m.roundNumber === 1 && m.teamAId && m.teamBId);
+          if (!TournamentStore.state.seed || !hasDrawnR1) {
+            alert('먼저 [🎲 남자부(8팀) 8강 대진 추첨하기]를 눌러 대진을 추첨해 주세요.');
+            return;
+          }
+
+          const ok = confirm(
+            '현재 추첨된 남자부 8강 대진표를 최종 확정하시겠습니까?\n\n' +
+            '• 확정 후에는 대진표가 고정되어 재추첨 및 팀 변경이 차단됩니다.\n' +
+            '• 경기 기록 운영원 · 볼 점유율 분석원 · 전광판에 공식 대진이 자동 고정됩니다.'
+          );
+          if (!ok) return;
+
+          TournamentStore.state.isBracketLocked = true;
+          TournamentStore.state.bracketLockedAt = new Date().toISOString();
+          TournamentStore.save('TOURNAMENT_LOCKED');
+          this.renderAll();
+          alert('✅ 대진표가 최종 확정 고정되었습니다!\n이제 경기 기록 운영원 및 볼 점유율 분석원에서도 공식 대진이 고정 연동됩니다.');
+        } catch (err) {
+          alert(err.message);
+        }
+      });
 
       document.getElementById('copyStudentLinkBtn')?.addEventListener('click', () => {
         const studentUrl = new URL(window.location.href);
@@ -1137,10 +1161,18 @@
       document.getElementById('purgeTournamentDataBtn')?.addEventListener('click', () => {
         try {
           RoleAuthModule.assertTeacherPermission('대진표 초기화');
+          if (TournamentStore.state.isBracketLocked) {
+            alert('🔒 대진표가 이미 최종 확정 고정되어 변경·초기화할 수 없습니다.');
+            return;
+          }
+          if (!confirm('추첨된 대진표를 초기화하고 다시 대기 상태로 되돌리시겠습니까?')) {
+            return;
+          }
           localStorage.removeItem(TOURNAMENT_STORAGE_KEY);
-          TournamentStore.state.validationResult = SheetSyncModule.extractAndValidateTeams([], {}, '구글시트 신청 대기 중');
           TournamentStore.state.tournament = null;
           TournamentStore.state.seed = null;
+          TournamentStore.state.isBracketLocked = false;
+          TournamentStore.state.bracketLockedAt = null;
           TournamentStore.state.teams = [];
           TournamentStore.state.maleTeams = [];
           TournamentStore.state.femaleTeams = [];
@@ -1148,6 +1180,7 @@
           TournamentStore.state.lastConfirmedSummary = null;
           TournamentStore.save();
           this.renderAll();
+          this.syncFromGoogleSheetAuto();
         } catch (err) {
           alert(err.message);
         }
@@ -1180,6 +1213,12 @@
         badge.textContent = text;
         badge.className = 'division-count-pill ' + (ok ? 'count-ok' : 'count-warn');
       };
+
+      // 대진표가 최종 확정 고정된 후에는 시트 자동 덮어쓰기 차단
+      if (TournamentStore.state.isBracketLocked) {
+        setBadge('🔒 대진 확정 · 고정됨', true);
+        return;
+      }
 
       try {
         const prevRole = RoleAuthModule.currentRole;
@@ -1360,22 +1399,71 @@
       const drawSummaryEl = document.getElementById('drawnMatchupsSummaryBox');
 
       const drawAllBtn = document.getElementById('drawSeedsAndGenerateBtn');
-      const drawMaleBtn = document.getElementById('drawMaleOnlyBtn');
-      const drawFemaleBtn = document.getElementById('drawFemaleOnlyBtn');
+      const lockBtn = document.getElementById('confirmBracketLockBtn');
+      const purgeBtn = document.getElementById('purgeTournamentDataBtn');
+      const lockBanner = document.getElementById('bracketLockStatusBanner');
+      const sampleBtn = document.getElementById('loadSample12TeamsBtn');
 
       if (!val) return;
 
+      const isLocked = Boolean(TournamentStore.state.isBracketLocked);
+      const matches = TournamentStore.state.matches || [];
+      const hasDrawn = Boolean(TournamentStore.state.seed && matches.some(m => m.roundNumber === 1 && m.teamAId && m.teamBId));
+
       if (statusBox) {
-        statusBox.className = 'validation-alert-box ' + (val.isValid ? 'valid' : (val.totalCount === 0 ? 'neutral' : 'invalid'));
-        statusBox.innerHTML = `
-          <div class="val-title">${val.isValid ? '✅' : (val.totalCount === 0 ? '📋' : '⚠️')} ${val.message}</div>
-          <div class="val-guide">${val.guide}</div>
-        `;
+        if (isLocked) {
+          statusBox.className = 'validation-alert-box valid';
+          statusBox.innerHTML = `
+            <div class="val-title">🔒 남자부 8강 대진표 최종 확정 완료 (고정됨)</div>
+            <div class="val-guide">확정된 대진표는 변경할 수 없으며, 경기 기록 운영원 · 볼 점유율 분석원 · 전광판에 고정 연동됩니다.</div>
+          `;
+        } else {
+          statusBox.className = 'validation-alert-box ' + (val.isValid ? 'valid' : (val.totalCount === 0 ? 'neutral' : 'invalid'));
+          statusBox.innerHTML = `
+            <div class="val-title">${val.isValid ? '✅' : (val.totalCount === 0 ? '📋' : '⚠️')} ${val.message}</div>
+            <div class="val-guide">${val.guide}</div>
+          `;
+        }
       }
 
-      if (drawAllBtn) drawAllBtn.disabled = !val.isValid;
-      if (drawMaleBtn) drawMaleBtn.disabled = !val.isValid;
-      if (drawFemaleBtn) drawFemaleBtn.disabled = !val.isValid;
+      if (drawAllBtn) {
+        if (isLocked) {
+          drawAllBtn.disabled = true;
+          drawAllBtn.textContent = '🔒 대진 추첨 잠금됨 (확정 완료)';
+        } else {
+          drawAllBtn.disabled = !val.isValid;
+          drawAllBtn.textContent = hasDrawn ? '🎲 남자부(8팀) 다시 무작위 추첨' : '🎲 남자부(8팀) 8강 대진 추첨하기';
+        }
+      }
+
+      if (lockBtn) {
+        if (isLocked) {
+          lockBtn.disabled = true;
+          lockBtn.textContent = '✅ 대진표 확정 완료 (고정됨)';
+          lockBtn.style.background = '#047857';
+          lockBtn.style.opacity = '0.9';
+        } else {
+          lockBtn.disabled = !hasDrawn;
+          lockBtn.textContent = '🔒 대진표 확정 (고정)';
+          lockBtn.style.background = hasDrawn ? '#059669' : '#94a3b8';
+          lockBtn.style.borderColor = hasDrawn ? '#059669' : '#94a3b8';
+          lockBtn.style.opacity = hasDrawn ? '1' : '0.7';
+        }
+      }
+
+      if (purgeBtn) {
+        purgeBtn.disabled = isLocked;
+        purgeBtn.style.opacity = isLocked ? '0.45' : '1';
+        purgeBtn.title = isLocked ? '확정된 대진표는 초기화할 수 없습니다' : '추첨된 대진표 초기화';
+      }
+
+      if (lockBanner) {
+        lockBanner.style.display = isLocked ? 'block' : 'none';
+      }
+
+      if (sampleBtn) {
+        sampleBtn.style.display = isLocked ? 'none' : '';
+      }
 
       if (maleCountBadge) {
         maleCountBadge.textContent = `${val.maleCount} / 8팀`;
@@ -1506,9 +1594,19 @@
       const matches = TournamentStore.state.matches;
 
       if (seedBadge) {
-        seedBadge.textContent = TournamentStore.state.seed
-          ? `추첨 코드: ${TournamentStore.state.seed.seedValue} (남자부 8팀)`
-          : '대진 추첨 대기 중 (남자부 8강 토너먼트)';
+        if (TournamentStore.state.isBracketLocked) {
+          seedBadge.textContent = `🔒 대진표 확정 고정됨 (${TournamentStore.state.seed?.seedValue || 'LOCKED'})`;
+          seedBadge.style.background = '#ecfdf5';
+          seedBadge.style.color = '#065f46';
+          seedBadge.style.borderColor = '#6ee7b7';
+        } else {
+          seedBadge.textContent = TournamentStore.state.seed
+            ? `임시 추첨 (${TournamentStore.state.seed.seedValue}) · 확정 전`
+            : '대진 추첨 대기 중 (남자부 8강 토너먼트)';
+          seedBadge.style.background = '';
+          seedBadge.style.color = '';
+          seedBadge.style.borderColor = '';
+        }
       }
 
       const maleMatches = matches.filter(m => m.division === '남자부');

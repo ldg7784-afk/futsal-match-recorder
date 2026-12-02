@@ -15,6 +15,7 @@
   // 로컬 스토리지 키
   const STORAGE_KEY = 'futsal_possession_data';
   const MATCH_STORAGE_KEY = 'futsal_shared_match_state';
+  const TOURNAMENT_STORAGE_KEY = 'futsal_tournament_v3_sheet_sync';
 
   // 초고속 실시간 브로드캐스트 채널 버스 (0ms 딜레이 동기화)
   const SyncBus = {
@@ -41,13 +42,15 @@
   const PossessionState = {
     team1Name: "1팀 (블루)",
     team2Name: "2팀 (오렌지)",
+    matchLabel: "남자부 8강 제1경기",
+    isBracketLocked: false,
     team1Ms: 0, // 1팀 점유 시간 (밀리초)
     team2Ms: 0, // 2팀 점유 시간 (밀리초)
     activeTeam: null, // 현재 누르고 있는 팀 ('1' | '2' | null)
     lastTimestamp: null,
     animationFrameId: null,
     lastSavedAt: 0, // 100ms 고주기 실시간 스트리밍 저장용
-    matchTimerSeconds: 900,
+    matchTimerSeconds: 450,
     isMatchEnded: false
   };
 
@@ -290,13 +293,40 @@
       const matchRaw = localStorage.getItem(MATCH_STORAGE_KEY);
       if (matchRaw) {
         const match = JSON.parse(matchRaw);
+        if (match.matchLabel) PossessionState.matchLabel = match.matchLabel;
         if (match.team1Name) PossessionState.team1Name = match.team1Name;
         if (match.team2Name) PossessionState.team2Name = match.team2Name;
         if (match.timer) PossessionState.matchTimerSeconds = match.timer.remainingSeconds;
         PossessionState.isMatchEnded = !!match.isMatchEnded;
       }
+
+      // 대진표 확정 고정 여부 반영
+      const trnRaw = localStorage.getItem(TOURNAMENT_STORAGE_KEY);
+      if (trnRaw) {
+        const trn = JSON.parse(trnRaw);
+        PossessionState.isBracketLocked = Boolean(trn && trn.isBracketLocked);
+      }
     } catch (e) {
       console.error(e);
+    }
+  }
+
+  function applyBracketLockUI() {
+    const locked = Boolean(PossessionState.isBracketLocked);
+    if (DOM.team1NameInput) {
+      DOM.team1NameInput.readOnly = locked;
+      DOM.team1NameInput.classList.toggle('locked-team-input', locked);
+      DOM.team1NameInput.title = locked ? '대진표 확정으로 공식 팀명이 고정되었습니다' : '클릭하여 팀명 변경 가능';
+    }
+    if (DOM.team2NameInput) {
+      DOM.team2NameInput.readOnly = locked;
+      DOM.team2NameInput.classList.toggle('locked-team-input', locked);
+      DOM.team2NameInput.title = locked ? '대진표 확정으로 공식 팀명이 고정되었습니다' : '클릭하여 팀명 변경 가능';
+    }
+    const pill = document.getElementById('possActiveMatchPill');
+    if (pill) {
+      pill.textContent = (locked ? '🔒 ' : '') + (PossessionState.matchLabel || '남자부 8강 제1경기') + (locked ? ' (확정 고정)' : '');
+      pill.classList.toggle('is-locked', locked);
     }
   }
 
@@ -326,8 +356,12 @@
     DOM.team1TouchBtn.addEventListener('contextmenu', (e) => e.preventDefault());
     DOM.team2TouchBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 
-    // 팀 이름 편집 연동
+    // 팀 이름 편집 연동 (대진표 확정 고정 시 편집 차단)
     DOM.team1NameInput.addEventListener('input', (e) => {
+      if (PossessionState.isBracketLocked) {
+        e.target.value = PossessionState.team1Name;
+        return;
+      }
       const val = e.target.value.trim() || '1팀';
       PossessionState.team1Name = val;
       DOM.compTeam1Name.textContent = val;
@@ -335,6 +369,10 @@
     });
 
     DOM.team2NameInput.addEventListener('input', (e) => {
+      if (PossessionState.isBracketLocked) {
+        e.target.value = PossessionState.team2Name;
+        return;
+      }
       const val = e.target.value.trim() || '2팀';
       PossessionState.team2Name = val;
       DOM.compTeam2Name.textContent = val;
@@ -384,11 +422,15 @@
     DOM.compTeam2Name.textContent = PossessionState.team2Name;
 
     initEvents();
+    applyBracketLockUI();
     renderDisplays();
 
     // 1. 브로드캐스트 버스로 운영판 경기 데이터 즉각 수신 (0ms 지연)
     SyncBus.listen((msg) => {
       if (msg.type === 'MATCH_UPDATE' && msg.data) {
+        if (msg.data.matchLabel) {
+          PossessionState.matchLabel = msg.data.matchLabel;
+        }
         if (msg.data.team1Name && msg.data.team1Name !== PossessionState.team1Name) {
           PossessionState.team1Name = msg.data.team1Name;
           DOM.team1NameInput.value = msg.data.team1Name;
@@ -405,18 +447,23 @@
         if (typeof msg.data.isMatchEnded === 'boolean') {
           PossessionState.isMatchEnded = msg.data.isMatchEnded;
         }
+        applyBracketLockUI();
         saveToStorage();
+      } else if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'TOURNAMENT_LOCKED') {
+        loadFromStorage();
+        applyBracketLockUI();
       }
     });
 
     // 2. 다른 창 스토리지 이벤트 동기화
     window.addEventListener('storage', (e) => {
-      if (e.key === MATCH_STORAGE_KEY) {
+      if (e.key === MATCH_STORAGE_KEY || e.key === TOURNAMENT_STORAGE_KEY) {
         loadFromStorage();
         DOM.team1NameInput.value = PossessionState.team1Name;
         DOM.team2NameInput.value = PossessionState.team2Name;
         DOM.compTeam1Name.textContent = PossessionState.team1Name;
         DOM.compTeam2Name.textContent = PossessionState.team2Name;
+        applyBracketLockUI();
       }
     });
 
@@ -437,7 +484,7 @@
               DOM.team2NameInput.value = m.team2Name;
               DOM.compTeam2Name.textContent = m.team2Name;
             }
-          } catch(e){}
+          } catch (e) { }
         }
       }
     }, 200);
@@ -449,6 +496,9 @@
         theme: 'light',
         onMatchUpdate(remoteMatch) {
           if (!remoteMatch) return;
+          if (remoteMatch.matchLabel) {
+            PossessionState.matchLabel = remoteMatch.matchLabel;
+          }
           if (remoteMatch.team1Name && remoteMatch.team1Name !== PossessionState.team1Name) {
             PossessionState.team1Name = remoteMatch.team1Name;
             DOM.team1NameInput.value = remoteMatch.team1Name;
@@ -465,6 +515,7 @@
           if (typeof remoteMatch.isMatchEnded === 'boolean') {
             PossessionState.isMatchEnded = remoteMatch.isMatchEnded;
           }
+          applyBracketLockUI();
           saveToStorage(null);
         },
         onPossessionUpdate(remotePoss) {
@@ -472,6 +523,31 @@
           if (typeof remotePoss.team1Ms === 'number') PossessionState.team1Ms = remotePoss.team1Ms;
           if (typeof remotePoss.team2Ms === 'number') PossessionState.team2Ms = remotePoss.team2Ms;
           renderDisplays();
+        },
+        onTournamentUpdate(remoteTrn) {
+          if (!remoteTrn) return;
+          PossessionState.isBracketLocked = Boolean(remoteTrn.isBracketLocked);
+          // 운영판이 아직 열리기 전이라도 확정된 대진표의 현재 경기 팀명을 즉시 반영
+          if (remoteTrn.isBracketLocked && Array.isArray(remoteTrn.matches) && Array.isArray(remoteTrn.teams)) {
+            const activeId = remoteTrn.tournament?.currentMatchId || 'M_M1';
+            const bm = remoteTrn.matches.find(m => m.matchId === activeId) || remoteTrn.matches[0];
+            const isDefaultNames = PossessionState.team1Name === '1팀 (블루)' || PossessionState.team1Name.includes('A팀');
+            if (bm && bm.teamAId && bm.teamBId && isDefaultNames) {
+              const tA = remoteTrn.teams.find(t => t.teamId === bm.teamAId);
+              const tB = remoteTrn.teams.find(t => t.teamId === bm.teamBId);
+              if (tA && tB) {
+                PossessionState.matchLabel = bm.matchLabel || PossessionState.matchLabel;
+                PossessionState.team1Name = tA.teamName;
+                PossessionState.team2Name = tB.teamName;
+                DOM.team1NameInput.value = tA.teamName;
+                DOM.team2NameInput.value = tB.teamName;
+                DOM.compTeam1Name.textContent = tA.teamName;
+                DOM.compTeam2Name.textContent = tB.teamName;
+                saveToStorage(null);
+              }
+            }
+          }
+          applyBracketLockUI();
         }
       });
     }
