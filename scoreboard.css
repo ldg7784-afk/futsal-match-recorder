@@ -14,12 +14,13 @@
   --soft: #c6cad2;
   --mute: #8e939d;
 
-  --t1: #3d7bff;
+  --t1: #2563eb;
   --t1-ink: #93b4ff;
   --t1-wash: rgba(61, 123, 255, 0.22);
   --t2: #ff7426;
   --t2-ink: #ffb38a;
   --t2-wash: rgba(255, 116, 38, 0.22);
+  --on-t2: #1d1206; /* 주황 위 글씨는 진한 색 (빔에서도 대비 확보) */
 
   --live: #ff3b3b;
   --break: #ffd23f;
@@ -216,7 +217,7 @@ body {
 }
 
 .crest-1 { background: var(--t1); }
-.crest-2 { background: var(--t2); }
+.crest-2 { background: var(--t2); color: var(--on-t2); }
 
 .bug-score {
   width: 124px;
@@ -410,7 +411,9 @@ body {
 }
 
 .lineup-1 .lineup-head { background: var(--t1); }
-.lineup-2 .lineup-head { background: var(--t2); flex-direction: row-reverse; }
+.lineup-2 .lineup-head { background: var(--t2); flex-direction: row-reverse; color: var(--on-t2); }
+.lineup-2 .lineup-meta,
+.lineup-2 .lineup-meta b { color: var(--on-t2); }
 
 .lineup-team {
   font-weight: 800;
@@ -426,7 +429,7 @@ body {
   flex-shrink: 0;
   font-weight: 700;
   font-size: 16px;
-  color: rgba(255, 255, 255, 0.9);
+  color: #fff;
 }
 
 .lineup-meta b {
@@ -474,7 +477,7 @@ body {
 }
 
 .lineup-1 .player-no { background: var(--t1); }
-.lineup-2 .player-no { background: var(--t2); }
+.lineup-2 .player-no { background: var(--t2); color: var(--on-t2); }
 
 .player-text {
   min-width: 0;
@@ -538,7 +541,7 @@ body {
 
 .player-row.is-scorer .player-sub { color: #4b515c; }
 .lineup-1 .player-row.is-scorer .tag { background: var(--t1); color: #fff; }
-.lineup-2 .player-row.is-scorer .tag { background: var(--t2); color: #fff; }
+.lineup-2 .player-row.is-scorer .tag { background: var(--t2); color: var(--on-t2); }
 
 /* 후보 */
 .bench {
@@ -888,6 +891,9 @@ body {
   --goal: var(--t2);
   --goal-soft: #fff1e8;
 }
+
+.goal-pill[data-team="2"] .goal-word { color: var(--on-t2); }
+.goal-pill[data-team="2"] .goal-jersey { color: #c2410c; }
 
 @keyframes goal-in {
   from {
