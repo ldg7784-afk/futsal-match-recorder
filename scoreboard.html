@@ -5,220 +5,214 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>학교폭력예방 풋살대회 전광판</title>
-  <meta name="description" content="학교폭력예방 풋살대회 체육관 대형 스크린용 전광판">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link
-    href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gaegu:wght@400;700&family=Noto+Sans+KR:wght@500;700;900&display=swap"
-    rel="stylesheet">
-  <link rel="stylesheet" href="scoreboard.css?v=8">
+  <meta name="description" content="학교폭력예방 풋살대회 체육관 대형 스크린용 중계 전광판">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="scoreboard.css?v=9">
 </head>
 
 <body>
-  <!-- 1920x1080 고정 캔버스 자동 스케일링 래퍼 -->
   <div class="viewport-scaler" id="viewportScaler">
-    <div class="board" id="board">
+    <div class="screen" id="board">
 
-      <!-- 칠판 맨 위 판서 줄: 대회명 · 경기 · 현재 시각 -->
-      <header class="board-header">
-        <span class="board-title">학교폭력예방 풋살대회</span>
-        <span class="board-stage" id="sbMatchStageTag">남자부 8강 제1경기</span>
-        <span class="board-now">지금 <b id="ribbonCurrentTime">00:00</b></span>
+      <!-- 상단 정보 줄 -->
+      <header class="top-line">
+        <span class="live-chip"><i></i>LIVE</span>
+        <span class="comp-name">학교폭력예방 풋살대회</span>
+        <span class="dot" aria-hidden="true"></span>
+        <span class="stage-name" id="sbMatchStageTag">남자부 8강 제1경기</span>
+        <span class="now-time" id="ribbonCurrentTime">00:00</span>
       </header>
 
-      <!-- 점수판 -->
-      <section class="scoreline" id="scoreline">
-        <div class="side-team side-team-1">
-          <h1 class="team-name team-1-ink" id="sbTeam1Name">1팀 (블루)</h1>
-          <p class="quick-scorers" id="sbTeam1QuickScorers"></p>
+      <!-- 스코어버그 -->
+      <section class="scorebug" id="scoreline">
+        <div class="bug-side bug-side-1">
+          <div class="bug-team">
+            <h1 class="bug-team-name" id="sbTeam1Name">1팀 (블루)</h1>
+            <span class="bug-team-role">HOME</span>
+          </div>
+          <span class="crest crest-1" id="sbCrest1">1</span>
         </div>
 
-        <div class="score-cell score-cell-1">
-          <span class="score-num team-1-ink" id="sbScore1">0</span>
-        </div>
+        <span class="bug-score" id="sbScore1">0</span>
 
         <div class="clock-core" id="sbClockStatus" data-state="running" data-period="first_half">
-          <ol class="period-rail" aria-label="경기 구간">
+          <span class="match-clock" id="sbClock">07:30</span>
+          <ol class="period-tabs" aria-label="경기 구간">
             <li data-period-step="first_half">전반</li>
             <li data-period-step="halftime">휴식</li>
             <li data-period-step="second_half">후반</li>
           </ol>
-          <div class="clock-plate">
-            <span class="match-clock" id="sbClock">07:30</span>
+        </div>
+
+        <span class="bug-score" id="sbScore2">0</span>
+
+        <div class="bug-side bug-side-2">
+          <span class="crest crest-2" id="sbCrest2">2</span>
+          <div class="bug-team">
+            <h1 class="bug-team-name" id="sbTeam2Name">2팀 (오렌지)</h1>
+            <span class="bug-team-role">AWAY</span>
           </div>
-          <p class="clock-status" id="sbClockStatusText">전반전</p>
-        </div>
-
-        <div class="score-cell score-cell-2">
-          <span class="score-num team-2-ink" id="sbScore2">0</span>
-        </div>
-
-        <div class="side-team side-team-2">
-          <h1 class="team-name team-2-ink" id="sbTeam2Name">2팀 (오렌지)</h1>
-          <p class="quick-scorers" id="sbTeam2QuickScorers"></p>
         </div>
       </section>
 
-      <!-- 가운데 무대: [1팀 출석부] [축구장] [2팀 출석부] -->
-      <main class="stage">
+      <!-- 스코어버그 아래: 득점자 · 경기 상태 -->
+      <div class="sub-line">
+        <p class="quick-scorers quick-scorers-1" id="sbTeam1QuickScorers"></p>
+        <p class="clock-status" id="sbClockStatusText">전반전 진행 중</p>
+        <p class="quick-scorers quick-scorers-2" id="sbTeam2QuickScorers"></p>
+      </div>
 
-        <aside class="roster roster-1">
-          <div class="roster-head">
-            <h2 class="roster-title">출석부<span class="sr-only" id="panelT1Name">1팀</span></h2>
-            <span class="roster-goals team-1-ink" id="team1TotalGoalsBadge">0골</span>
+      <!-- 1팀 명단 -->
+      <aside class="lineup lineup-1">
+        <div class="lineup-head">
+          <h2 class="lineup-team" id="panelT1Name">1팀</h2>
+          <span class="lineup-meta"><b id="team1TotalGoalsBadge">0골</b> · 선발 5</span>
+        </div>
+        <ol class="lineup-list" id="team1ProfileList"></ol>
+        <div class="bench">
+          <p class="bench-title">후보</p>
+          <ul class="bench-list" id="team1BenchList"></ul>
+        </div>
+      </aside>
+
+      <!-- 가운데 코트 (기존 잔디 코트 그대로) -->
+      <div class="stadium-futsal-pitch" id="pitch">
+        <div class="pitch-grass-texture"></div>
+        <div class="pitch-spotlights"></div>
+
+        <div class="court-line court-border"></div>
+        <div class="court-line court-halfway"></div>
+        <div class="court-line court-center-circle">
+          <div class="court-center-spot"></div>
+        </div>
+        <div class="court-penalty-d penalty-left">
+          <div class="penalty-spot-d spot-l"></div>
+        </div>
+        <div class="court-penalty-d penalty-right">
+          <div class="penalty-spot-d spot-r"></div>
+        </div>
+
+        <!-- 학교폭력예방 한마디 카드 -->
+        <div class="msg-layer" id="pitchSloganFeed" aria-live="polite"></div>
+        <svg class="pass-layer" id="passLayer" aria-hidden="true"></svg>
+
+        <!-- 참여 QR (오른쪽 위) -->
+        <div class="qr-card">
+          <p class="qr-title">한마디 남기기</p>
+          <img src="slogan_sheet_qr.png" alt="학교폭력예방 한마디 참여 QR코드">
+          <span class="qr-count" id="sloganCountPill">QR 찍고 참여</span>
+        </div>
+
+        <!-- [코트 안] 골 배너 -->
+        <div class="goal-banner hidden" id="goalAlertOverlay">
+          <div class="goal-pill" id="goalTeamBadge" data-team="1">
+            <span class="goal-word">골!</span>
+            <span class="goal-jersey" id="goalPlayerJersey">7</span>
+            <div class="goal-text">
+              <p class="goal-name" id="goalPlayerName">이서준</p>
+              <p class="goal-meta">
+                <span id="goalTeamName">1팀</span> ·
+                <span id="goalPlayerStudentNum"></span>
+                <span id="goalPlayerCountBadge">대회 1번째 골</span><span id="goalAssistBar"> · 도움 <b id="goalAssistName">박도윤</b></span>
+              </p>
+            </div>
+            <div class="goal-minute">
+              <b id="goalMinute">1'</b>
+              <span id="goalPeriod">전반</span>
+            </div>
           </div>
-          <ol class="roster-list" id="team1ProfileList"></ol>
-        </aside>
+        </div>
 
-        <section class="pitch-column">
-          <!-- 풋살 피치 (기존 잔디 코트 그대로 유지) -->
-          <div class="stadium-futsal-pitch" id="pitch">
-            <div class="pitch-grass-texture"></div>
-            <div class="pitch-spotlights"></div>
+        <!-- [코트 안] 경기 종료 결과 -->
+        <div class="fulltime-layer hidden" id="matchEndedModal">
+          <button class="ft-close" id="closeEndedModalBtn" type="button">코트로 돌아가기</button>
+          <p class="ft-chip" id="modalTournamentMatchTitle">경기 종료</p>
 
-            <div class="court-line court-border"></div>
-            <div class="court-line court-halfway"></div>
-            <div class="court-line court-center-circle">
-              <div class="court-center-spot"></div>
+          <div class="ft-score-row">
+            <div class="ft-team ft-team-1">
+              <h3 class="ft-team-name" id="modalTeam1Name">1팀</h3>
+              <ul class="ft-scorers" id="modalTeam1Scorers"></ul>
             </div>
-            <div class="court-penalty-d penalty-left">
-              <div class="penalty-spot-d spot-l"></div>
+            <div class="ft-score">
+              <span id="modalTeam1Score">0</span>
+              <span class="ft-colon">:</span>
+              <span id="modalTeam2Score">0</span>
             </div>
-            <div class="court-penalty-d penalty-right">
-              <div class="penalty-spot-d spot-r"></div>
+            <div class="ft-team ft-team-2">
+              <h3 class="ft-team-name" id="modalTeam2Name">2팀</h3>
+              <ul class="ft-scorers" id="modalTeam2Scorers"></ul>
             </div>
+          </div>
 
-            <!-- 학교폭력예방 한마디: 포스트잇이 코트 위에 붙는 판 -->
-            <div class="note-layer" id="pitchSloganFeed" aria-live="polite"></div>
-            <svg class="pass-layer" id="passLayer" aria-hidden="true"></svg>
+          <div class="ft-bottom">
+            <table class="ft-stats">
+              <thead>
+                <tr>
+                  <th id="tableT1Head">1팀</th>
+                  <th></th>
+                  <th id="tableT2Head">2팀</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr>
+                  <td class="ink-1" id="finalPossession1">50%</td>
+                  <td>점유율</td>
+                  <td class="ink-2" id="finalPossession2">50%</td>
+                </tr>
+                <tr>
+                  <td class="ink-1" id="finalFouls1">0회</td>
+                  <td>팀 파울</td>
+                  <td class="ink-2" id="finalFouls2">0회</td>
+                </tr>
+              </tbody>
+            </table>
 
-            <!-- 참여 QR (코트 오른쪽 아래) -->
-            <div class="qr-card">
-              <span class="qr-pin" aria-hidden="true"></span>
-              <p class="qr-title">한마디 붙이기</p>
-              <img src="slogan_sheet_qr.png" alt="학교폭력예방 한마디 참여 QR코드">
-              <p class="qr-count" id="sloganCountPill">QR 찍고 한마디!</p>
-            </div>
-
-            <!-- [코트 안 이벤트 1] 골 칠판 -->
-            <div class="goal-slate-layer hidden" id="goalAlertOverlay">
-              <div class="goal-slate" id="goalTeamBadge" data-team="1">
-                <svg class="goal-word" viewBox="0 0 520 190" aria-label="골!">
-                  <text x="50%" y="158" text-anchor="middle">골!</text>
-                </svg>
-                <svg class="goal-underline" viewBox="0 0 440 24" aria-hidden="true">
-                  <path d="M6 16 C 120 4, 300 4, 434 12" />
-                </svg>
-                <p class="goal-who">
-                  <span class="goal-jersey" id="goalPlayerJersey">7</span>
-                  <span class="goal-name" id="goalPlayerName">이서준</span>
-                </p>
-                <p class="goal-meta">
-                  <span id="goalTeamName">1팀</span> ·
-                  <span id="goalPlayerStudentNum"></span>
-                  <span class="goal-count" id="goalPlayerCountBadge">대회 1번째 골</span>
-                </p>
-                <p class="goal-assist" id="goalAssistBar">도움 <b id="goalAssistName">박도윤</b></p>
-              </div>
-            </div>
-
-            <!-- [코트 안 이벤트 2] 경기 종료 판서 -->
-            <div class="fulltime-layer hidden" id="matchEndedModal">
-              <div class="fulltime-board">
-                <p class="ft-kick" id="modalTournamentMatchTitle">경기 종료</p>
-
-                <div class="ft-score-row">
-                  <div class="ft-team ft-team-1">
-                    <h3 class="ft-team-name team-1-ink" id="modalTeam1Name">1팀</h3>
-                    <ul class="ft-scorers" id="modalTeam1Scorers"></ul>
-                  </div>
-                  <div class="ft-score">
-                    <span class="team-1-ink" id="modalTeam1Score">0</span>
-                    <span class="ft-dash">:</span>
-                    <span class="team-2-ink" id="modalTeam2Score">0</span>
-                  </div>
-                  <div class="ft-team ft-team-2">
-                    <h3 class="ft-team-name team-2-ink" id="modalTeam2Name">2팀</h3>
-                    <ul class="ft-scorers" id="modalTeam2Scorers"></ul>
-                  </div>
+            <div class="ft-mvp" id="endedMvpCard">
+              <p class="mvp-label">오늘의 MVP</p>
+              <div class="mvp-row">
+                <span class="mvp-jersey" id="mvpJerseyNum">7</span>
+                <div>
+                  <p class="mvp-name" id="mvpPlayerName">이서준</p>
+                  <p class="mvp-team"><span id="mvpTeamName">1팀</span> · <span id="mvpStudentNum"></span></p>
                 </div>
-
-                <div class="ft-bottom">
-                  <table class="ft-stats">
-                    <thead>
-                      <tr>
-                        <th id="tableT1Head">1팀</th>
-                        <th></th>
-                        <th id="tableT2Head">2팀</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      <tr>
-                        <td class="team-1-ink" id="finalPossession1">50%</td>
-                        <td>점유율</td>
-                        <td class="team-2-ink" id="finalPossession2">50%</td>
-                      </tr>
-                      <tr>
-                        <td class="team-1-ink" id="finalFouls1">0회</td>
-                        <td>팀 파울</td>
-                        <td class="team-2-ink" id="finalFouls2">0회</td>
-                      </tr>
-                    </tbody>
-                  </table>
-
-                  <div class="ft-mvp" id="endedMvpCard">
-                    <svg class="mvp-star" viewBox="0 0 100 100" aria-hidden="true">
-                      <path d="M50 6 L62 38 L96 40 L69 60 L79 93 L50 74 L21 93 L31 60 L4 40 L38 38 Z" />
-                    </svg>
-                    <p class="mvp-label">오늘의 MVP</p>
-                    <p class="mvp-name"><span class="mvp-jersey" id="mvpJerseyNum">7</span><span id="mvpPlayerName">이서준</span></p>
-                    <p class="mvp-team"><span id="mvpTeamName">1팀</span> · <span id="mvpStudentNum"></span></p>
-                    <p class="mvp-stats"><span id="mvpGoalsText">0골</span> · <span id="mvpAssistsText">0도움</span> · <span id="mvpRatingText">평점 6.0</span></p>
-                  </div>
-                </div>
-
-                <button class="ft-close" id="closeEndedModalBtn" type="button">코트로 돌아가기</button>
               </div>
+              <p class="mvp-stats"><span id="mvpGoalsText">0골</span><span id="mvpAssistsText">0도움</span><span id="mvpRatingText">평점 6.0</span></p>
             </div>
           </div>
+        </div>
+      </div>
 
-          <!-- 코트 아래: 점유율 + 경기 시간축 -->
-          <div class="under-pitch">
-            <div class="possession">
-              <span class="poss-val team-1-ink" id="statPossVal1">50%</span>
-              <div class="poss-track">
-                <div class="poss-fill poss-fill-1" id="statPossBar1" style="width: 50%;"></div>
-                <div class="poss-fill poss-fill-2" id="statPossBar2" style="width: 50%;"></div>
-                <span class="poss-mid" aria-hidden="true"></span>
-              </div>
-              <span class="poss-val team-2-ink" id="statPossVal2">50%</span>
-              <span class="poss-label">점유율</span>
-            </div>
+      <!-- 2팀 명단 -->
+      <aside class="lineup lineup-2">
+        <div class="lineup-head">
+          <h2 class="lineup-team" id="panelT2Name">2팀</h2>
+          <span class="lineup-meta">선발 5 · <b id="team2TotalGoalsBadge">0골</b></span>
+        </div>
+        <ol class="lineup-list" id="team2ProfileList"></ol>
+        <div class="bench">
+          <p class="bench-title">후보</p>
+          <ul class="bench-list" id="team2BenchList"></ul>
+        </div>
+      </aside>
 
-            <div class="timeline" id="matchTimeline">
-              <span class="tl-label">전반</span>
-              <div class="tl-track" id="timelineTrack">
-                <span class="tl-now" id="timelineNow"></span>
-              </div>
-              <span class="tl-label">후반</span>
-            </div>
+      <!-- 하단 점유율 -->
+      <div class="possession">
+        <span class="poss-val ink-1" id="statPossVal1">50%</span>
+        <div class="poss-mid">
+          <span class="poss-label">볼 점유율</span>
+          <div class="poss-track">
+            <i class="poss-fill poss-fill-1" id="statPossBar1" style="width: 50%;"></i>
+            <i class="poss-fill poss-fill-2" id="statPossBar2" style="width: 50%;"></i>
           </div>
-        </section>
-
-        <aside class="roster roster-2">
-          <div class="roster-head">
-            <span class="roster-goals team-2-ink" id="team2TotalGoalsBadge">0골</span>
-            <h2 class="roster-title">출석부<span class="sr-only" id="panelT2Name">2팀</span></h2>
-          </div>
-          <ol class="roster-list" id="team2ProfileList"></ol>
-        </aside>
-      </main>
+        </div>
+        <span class="poss-val ink-2" id="statPossVal2">50%</span>
+      </div>
 
     </div>
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="scoreboard.js?v=12"></script>
+  <script src="scoreboard.js?v=13"></script>
 </body>
 
 </html>

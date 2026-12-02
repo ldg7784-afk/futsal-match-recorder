@@ -1,14 +1,14 @@
 /**
  * 학교폭력예방 풋살대회 전광판 (scoreboard.js)
- * 작전 칠판 전광판 렌더링 엔진
+ * 중계 스타일 전광판 렌더링 엔진
  * 1. 1920x1080 뷰포트 자동 스케일러
  * 2. 실시간 동기화 (BroadcastChannel + localStorage + 클라우드 + 150ms 루프)
  * 3. 점수 · 타이머 · 경기 구간(전반/휴식/후반/종료) 표시
- * 4. 출석부(5인 라인업) 골 · 도움 · 파울 · 퇴장
- * 5. 볼 점유율 + 경기 시간축(골 표시)
- * 6. 골: 코트 안 칠판에 '골!' 판서 + 점수 동그라미 + 득점자 줄 강조
- * 7. 경기 종료: 코트를 지우개로 닦고 최종 결과와 MVP 판서
- * 8. 학교폭력예방 한마디: 분필 공 패스 → 포스트잇이 코트에 착 붙음
+ * 4. 선발 5인 + 후보 명단, 골 · 도움 · 파울 · 퇴장
+ * 5. 볼 점유율, 득점자별 골 넣은 분 표시
+ * 6. 골: 코트 안 골 배너(등번호 · 이름 · 분) + 득점자 줄 강조
+ * 7. 경기 종료: 코트 안에 최종 결과 · 통계 · MVP
+ * 8. 학교폭력예방 한마디: QR에서 공이 날아가 카드가 코트 위에 뜸
  *
  * 미리보기: scoreboard.html?demo=goal | end | halftime | paused | notes
  * (데모는 화면에서만 동작하고 localStorage 경기 데이터를 건드리지 않습니다)
@@ -143,7 +143,7 @@
   }
 
   // =========================================================================
-  // 5. 골 감지 및 코트 안 골 칠판
+  // 5. 골 감지 및 코트 안 골 배너
   // =========================================================================
   function checkForNewGoal(newMatch) {
     if (!newMatch || !newMatch.players) return;
@@ -177,7 +177,13 @@
 
     if (scoreIncreased && scoredPlayer) {
       const matchId = newMatch.activeMatchId || 'default';
-      saveGoalMark(matchId, { pos: ScoreboardRuntime.lastTimelinePos, team: scoredTeam });
+      saveGoalMark(matchId, {
+        pos: ScoreboardRuntime.lastTimelinePos,
+        team: scoredTeam,
+        playerId: scoredPlayer.id,
+        minute: ScoreboardRuntime.lastMinute,
+        period: ScoreboardRuntime.lastPeriodLabel
+      });
 
       if (!ScoreboardRuntime.isGoalAlertActive) {
         const sameTeamPlayers = newMatch.players.filter(p => p.team === scoredTeam && p.id !== scoredPlayer.id);
@@ -204,6 +210,8 @@
     document.getElementById('goalPlayerCountBadge').textContent = `대회 ${player.goals || 1}번째 골`;
     document.getElementById('goalTeamName').textContent = teamName;
     document.getElementById('goalTeamBadge').dataset.team = teamNum;
+    document.getElementById('goalMinute').textContent = `${ScoreboardRuntime.lastMinute || 1}'`;
+    document.getElementById('goalPeriod').textContent = ScoreboardRuntime.lastPeriodLabel || '';
 
     const assistBar = document.getElementById('goalAssistBar');
     if (assistPlayer) {
@@ -298,6 +306,14 @@
     const byId = id => players.find(p => p.id === id);
     byId('p2').goals = 2; byId('p3').assists = 1; byId('p8').goals = 1; byId('p9').fouls = 1;
     byId('p10').fouls = 2;
+    players.push(
+      { id: 'b1', name: '한도윤', studentNum: '10106', number: 12, team: '1', isBench: true },
+      { id: 'b2', name: '서지안', studentNum: '10107', number: 13, team: '1', isBench: true },
+      { id: 'b3', name: '백승우', studentNum: '10108', number: 14, team: '1', isBench: true },
+      { id: 'b4', name: '문태오', studentNum: '10206', number: 12, team: '2', isBench: true },
+      { id: 'b5', name: '남궁민', studentNum: '10207', number: 13, team: '2', isBench: true },
+      { id: 'b6', name: '유건', studentNum: '10208', number: 15, team: '2', isBench: true }
+    );
     demoMatch = {
       ...DEFAULT_MATCH,
       team1Name: '2학년 3반 번개',
@@ -306,7 +322,11 @@
       players
     };
     demoPoss = { team1Ms: 56000, team2Ms: 44000, activeTeam: null };
-    demoGoalMarks.push({ pos: 0.07, team: '1' }, { pos: 0.19, team: '2' }, { pos: 0.27, team: '1' });
+    demoGoalMarks.push(
+      { pos: 0.07, team: '1', playerId: 'p2', minute: 2, period: '전반' },
+      { pos: 0.19, team: '2', playerId: 'p8', minute: 3, period: '전반' },
+      { pos: 0.27, team: '1', playerId: 'p2', minute: 4, period: '전반' }
+    );
 
     if (DEMO === 'halftime') {
       demoMatch.timer = { period: 'halftime', durationSeconds: 450, remainingSeconds: 42, isRunning: true };
@@ -359,10 +379,50 @@
     if (el && el.textContent !== String(value)) el.textContent = value;
   }
 
+  function setHtml(id, html) {
+    const el = document.getElementById(id);
+    if (el && el.dataset.html !== html) {
+      el.innerHTML = html;
+      el.dataset.html = html;
+    }
+  }
+
+  const PERIOD_LABEL = { first_half: '전반', halftime: '휴식', second_half: '후반' };
+
+  // 팀 이름에서 배지 글자 하나: "2학년 3반 번개" → "번", "1팀 (블루)" → "1"
+  // 팀 이름의 마지막 단어: "2학년 3반 번개" → "번개", "1팀 (블루)" → "1팀"
+  function shortTeamName(name) {
+    const clean = String(name || '').replace(/\(.*?\)/g, '').trim();
+    const parts = clean.split(/\s+/).filter(Boolean);
+    return parts[parts.length - 1] || clean || '?';
+  }
+
+  function crestLetter(name) {
+    return shortTeamName(name).charAt(0) || '?';
+  }
+
+  function computeRemaining(match) {
+    let rem = match.timer?.remainingSeconds ?? 450;
+    const anchor = ScoreboardRuntime.timerAnchor;
+    if (match.timer?.isRunning && anchor && anchor.isRunning) {
+      const elapsedSec = Math.max(0, Math.floor((Date.now() - anchor.receivedAt) / 1000));
+      rem = Math.max(0, anchor.remaining - elapsedSec);
+    }
+    return rem;
+  }
+
   function renderScoreboard() {
     const match = readMatch();
     const poss = readPossession();
     ScoreboardRuntime.matchData = match;
+
+    // 골 시점(분·구간) 기록을 위해 시계를 먼저 계산
+    const rem = computeRemaining(match);
+    const dur = match.timer?.durationSeconds || 450;
+    const period = match.timer?.period || 'first_half';
+    ScoreboardRuntime.lastTimelinePos = getTimelinePos(match, rem);
+    ScoreboardRuntime.lastMinute = Math.min(Math.ceil(dur / 60), Math.floor((dur - rem) / 60) + 1);
+    ScoreboardRuntime.lastPeriodLabel = PERIOD_LABEL[period] || '';
 
     checkForNewGoal(match);
 
@@ -370,8 +430,8 @@
     const t2Name = match.team2Name || '2팀 (오렌지)';
     setText('sbTeam1Name', t1Name);
     setText('sbTeam2Name', t2Name);
-    setText('panelT1Name', t1Name);
-    setText('panelT2Name', t2Name);
+    setText('panelT1Name', shortTeamName(t1Name));
+    setText('panelT2Name', shortTeamName(t2Name));
 
     let score1 = 0, score2 = 0, fouls1 = 0, fouls2 = 0;
     const scorers1 = [];
@@ -393,22 +453,29 @@
     setText('sbScore2', score2);
     setText('team1TotalGoalsBadge', `${score1}골`);
     setText('team2TotalGoalsBadge', `${score2}골`);
-    setText('sbTeam1QuickScorers', scorers1.map(s => `${s.name} ${s.goals}`).join(' · '));
-    setText('sbTeam2QuickScorers', scorers2.map(s => `${s.name} ${s.goals}`).join(' · '));
+    setText('sbCrest1', crestLetter(t1Name));
+    setText('sbCrest2', crestLetter(t2Name));
+
+    // 득점자 줄: 이름 + 골 넣은 분 (기록이 없으면 골 수)
+    const marks = DEMO ? demoGoalMarks : loadGoalMarks(match.activeMatchId || 'default');
+    const scorerLine = team => (match.players || [])
+      .filter(p => p.team === team && (p.goals || 0) > 0)
+      .map(p => {
+        const mins = marks
+          .filter(m => m.playerId === p.id && m.minute)
+          .sort((a, b) => a.pos - b.pos)
+          .map(m => `${m.minute}'`);
+        const detail = mins.length > 0 ? mins.join(' · ') : `${p.goals}골`;
+        return `<b>${escapeHtml(p.name)}</b>${escapeHtml(detail)}`;
+      })
+      .join('<span class="gap"></span>');
+    setHtml('sbTeam1QuickScorers', scorerLine('1'));
+    setHtml('sbTeam2QuickScorers', scorerLine('2'));
 
     setText('sbMatchStageTag', match.matchLabel || '남자부 토너먼트');
 
-    // 타이머
-    let rem = match.timer?.remainingSeconds ?? 450;
-    const anchor = ScoreboardRuntime.timerAnchor;
-    if (match.timer?.isRunning && anchor && anchor.isRunning) {
-      const elapsedSec = Math.max(0, Math.floor((Date.now() - anchor.receivedAt) / 1000));
-      rem = Math.max(0, anchor.remaining - elapsedSec);
-    }
     setText('sbClock', `${String(Math.floor(rem / 60)).padStart(2, '0')}:${String(rem % 60).padStart(2, '0')}`);
-
     renderClockState(match, rem);
-    renderTimeline(match, rem);
 
     // 점유율
     const { pct1, pct2 } = getPossessionRatio(poss);
@@ -432,7 +499,7 @@
     let label;
     if (match.isMatchEnded) {
       state = 'ended';
-      label = '경기 끝';
+      label = '경기 종료';
     } else if (period === 'halftime') {
       state = running ? 'running' : 'paused';
       label = running ? '쉬는 시간' : '쉬는 시간 · 대기';
@@ -441,6 +508,11 @@
     } else {
       label = running ? '전반전 진행 중' : '전반전 · 일시정지';
     }
+
+    // 상태 점 색: 진행(초록) / 일시정지(회색) / 휴식(노랑) / 종료(빨강)
+    const board = document.getElementById('board');
+    const dotState = state === 'ended' ? 'ended' : period === 'halftime' ? 'halftime' : state;
+    if (board && board.dataset.clockState !== dotState) board.dataset.clockState = dotState;
 
     if (core.dataset.state !== state) core.dataset.state = state;
     if (core.dataset.period !== period) core.dataset.period = period;
@@ -456,75 +528,40 @@
     });
   }
 
-  function renderTimeline(match, rem) {
-    const track = document.getElementById('timelineTrack');
-    const nowDot = document.getElementById('timelineNow');
-    if (!track || !nowDot) return;
-
-    const pos = getTimelinePos(match, rem);
-    ScoreboardRuntime.lastTimelinePos = pos;
-    const left = `${(pos * 100).toFixed(2)}%`;
-    if (nowDot.style.left !== left) nowDot.style.left = left;
-
-    const marks = DEMO ? demoGoalMarks : loadGoalMarks(match.activeMatchId || 'default');
-    const sig = marks.map(m => `${m.team}${m.pos.toFixed(3)}`).join('|');
-    if (track.dataset.sig !== sig) {
-      track.dataset.sig = sig;
-      track.querySelectorAll('.tl-goal').forEach(el => el.remove());
-      marks.forEach(m => {
-        const dot = document.createElement('span');
-        dot.className = `tl-goal team-${m.team}`;
-        dot.style.left = `${(m.pos * 100).toFixed(2)}%`;
-        track.insertBefore(dot, nowDot);
-      });
-    }
-  }
-
   // =========================================================================
-  // 8. 출석부 (출전 5인)
+  // 8. 선수 명단 (선발 5인 + 후보)
   // =========================================================================
-  let lastRosterHtml = ['', ''];
-
   function renderPlayerCards(players) {
-    const pick = team => {
+    ['1', '2'].forEach(team => {
       const all = players.filter(p => p.team === team);
       const active = all.filter(p => !p.isBench);
-      return (active.length > 0 ? active : all).slice(0, 5);
-    };
-    const html1 = pick('1').map(createPlayerRowHtml).join('');
-    const html2 = pick('2').map(createPlayerRowHtml).join('');
-    if (html1 !== lastRosterHtml[0]) {
-      document.getElementById('team1ProfileList').innerHTML = html1;
-      lastRosterHtml[0] = html1;
-    }
-    if (html2 !== lastRosterHtml[1]) {
-      document.getElementById('team2ProfileList').innerHTML = html2;
-      lastRosterHtml[1] = html2;
-    }
+      const starters = (active.length > 0 ? active : all).slice(0, 5);
+      const starterIds = new Set(starters.map(p => p.id));
+      const bench = all.filter(p => !starterIds.has(p.id));
+
+      setHtml(`team${team}ProfileList`, starters.map(createPlayerRowHtml).join(''));
+      setHtml(`team${team}BenchList`, bench.length > 0
+        ? bench.map(p => `<li><b>${escapeHtml(p.number)}</b>${escapeHtml(p.name)}</li>`).join('')
+        : '<li class="bench-empty">없음</li>');
+    });
   }
 
   function createPlayerRowHtml(p) {
     const isEjected = (p.fouls >= 2) || (p.redCards > 0) || p.isBanned;
-    const chips = [];
-    if (p.goals > 0) chips.push(`<span class="chip chip-goal">골 ${p.goals}</span>`);
-    if (p.assists > 0) chips.push(`<span class="chip chip-assist">도움 ${p.assists}</span>`);
-    if (p.fouls > 0 && !isEjected) chips.push(`<span class="chip chip-foul"><i class="chip-card"></i>파울 ${p.fouls}</span>`);
-    if (isEjected) chips.push(`<span class="chip chip-out"><i class="chip-card"></i>퇴장</span>`);
-
     const hasRealStudentNum = p.studentNum && p.studentNum !== '-' && !String(p.name || '').includes(String(p.studentNum));
-    const classes = ['roster-row'];
+
+    const sub = [];
+    if (p.goals > 0) sub.push(`<span class="tag">골 ${p.goals}</span>`);
+    if (p.assists > 0) sub.push(`<span class="tag">도움 ${p.assists}</span>`);
+    if (hasRealStudentNum) sub.push(`<span>${escapeHtml(p.studentNum)}</span>`);
+    if (p.fouls > 0 && !isEjected) sub.push(`<i class="card-icon is-yellow"></i><span>파울 ${p.fouls}</span>`);
+    if (isEjected) sub.push(`<i class="card-icon is-red"></i><span>퇴장</span>`);
+
+    const classes = ['player-row'];
     if (isEjected) classes.push('is-out');
     if (ScoreboardRuntime.scorerHighlightId && ScoreboardRuntime.scorerHighlightId === p.id) classes.push('is-scorer');
 
-    return `
-      <li class="${classes.join(' ')}">
-        <div class="roster-line">
-          <span class="roster-num">${escapeHtml(p.number)}</span>
-          <span class="roster-name">${escapeHtml(p.name)}</span>
-          ${hasRealStudentNum ? `<span class="roster-sid">${escapeHtml(p.studentNum)}</span>` : ''}
-        </div>
-        ${chips.length ? `<div class="roster-chips">${chips.join('')}</div>` : ''}
-      </li>`;
+    return `<li class="${classes.join(' ')}"><span class="player-no">${escapeHtml(p.number)}</span><div class="player-text"><p class="player-name">${escapeHtml(p.name)}</p>${sub.length ? `<p class="player-sub">${sub.join('')}</p>` : ''}</div></li>`;
   }
 
   // =========================================================================
@@ -540,7 +577,7 @@
     }
     layer.classList.remove('hidden');
 
-    setText('modalTournamentMatchTitle', `${match.matchLabel || '학교폭력예방 풋살대회'} · 경기 끝`);
+    setText('modalTournamentMatchTitle', `${match.matchLabel || '학교폭력예방 풋살대회'} · 경기 종료`);
     setText('modalTeam1Name', t1Name);
     setText('modalTeam2Name', t2Name);
     setText('modalTeam1Score', s1);
@@ -549,7 +586,7 @@
     setText('tableT2Head', t2Name);
 
     const scorerHtml = list => list.length > 0
-      ? list.map(g => `<li>${escapeHtml(g.name)} ${g.goals}골</li>`).join('')
+      ? list.map(g => `<li><b>${escapeHtml(g.name)}</b>${g.goals}골</li>`).join('')
       : '<li class="no-record">득점 없음</li>';
     const ul1 = document.getElementById('modalTeam1Scorers');
     const ul2 = document.getElementById('modalTeam2Scorers');
@@ -655,10 +692,10 @@
   });
 
   // =========================================================================
-  // 10. 학교폭력예방 한마디 포스트잇 보드 (SloganBoard)
+  // 10. 학교폭력예방 한마디 카드 보드 (SloganBoard)
   //     시트: https://docs.google.com/spreadsheets/d/1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM/edit?usp=sharing
-  //     - 새 한마디: QR에서 분필 공이 굴러가 자리에 포스트잇이 착 붙음
-  //     - 붙은 포스트잇은 자기 자리에 남고, 8장을 넘으면 가장 오래된 자리부터 교체
+  //     - 새 한마디: QR에서 공이 날아가 그 자리에 카드가 뜸
+  //     - 카드는 자기 자리에 남고, 5장을 넘으면 가장 오래된 자리부터 교체
   //     - 새 한마디가 없을 때는 지난 한마디를 6초마다 하나씩 다시 붙여 순환
   // =========================================================================
   const SloganBoard = {
@@ -666,19 +703,16 @@
     POLL_MS: 4000,
     CYCLE_MS: 6000,
     HOLD_AFTER_NEW_MS: 12000,
-    // 코트 위 자리 (가운데 원과 오른쪽 아래 QR을 피함): 중심 x%, y%, 기울기
-    // 채워지는 순서대로 코트 전체에 흩어지도록 배치
+    // 코트 위 카드 자리 (카드 왼쪽 위 기준 x%, y%). 오른쪽 위 QR을 피하고
+    // 채워지는 순서대로 위·아래로 번갈아 흩어지도록 배치
     SLOTS: [
-      { x: 16, y: 22, tilt: -4 },
-      { x: 62, y: 80, tilt: 3 },
-      { x: 83, y: 23, tilt: 4 },
-      { x: 17, y: 78, tilt: 2 },
-      { x: 38, y: 19, tilt: 3 },
-      { x: 39, y: 81, tilt: -3 },
-      { x: 61, y: 20, tilt: -2 },
-      { x: 18, y: 50, tilt: -1 }
+      { x: 3.5, y: 6 },
+      { x: 40, y: 66 },
+      { x: 3.5, y: 44 },
+      { x: 34, y: 25 },
+      { x: 3.5, y: 80 }
     ],
-    QR_ORIGIN: { x: 89, y: 72 },
+    QR_ORIGIN: { x: 89, y: 24 },
 
     entries: [],
     seenKeys: new Set(),
@@ -848,7 +882,7 @@
     },
 
     noteEl(slot) {
-      return document.querySelector(`.slogan-note[data-slot="${slot}"]`);
+      return document.querySelector(`.msg-card[data-slot="${slot}"]`);
     },
 
     placeNote(item, slot, { animate }) {
@@ -858,27 +892,28 @@
       const old = this.noteEl(slot);
       if (old) old.remove();
 
-      const authorHtml = (item.studentId || item.name)
+      const initial = (item.name || '').trim().charAt(0) || '학';
+      const whoHtml = (item.studentId || item.name)
         ? `${item.studentId ? `<b>${escapeHtml(item.studentId)}</b>` : ''}${escapeHtml(item.name)}`
         : '청담고 학생';
       const note = document.createElement('div');
-      note.className = `slogan-note${animate ? ' is-landing' : ''}`;
+      note.className = `msg-card${animate ? ' is-landing' : ''}`;
       note.dataset.slot = String(slot);
       note.dataset.key = item.key;
       note.style.left = `${pos.x}%`;
       note.style.top = `${pos.y}%`;
-      note.style.setProperty('--tilt', `${pos.tilt}deg`);
       note.innerHTML = `
-        <div class="note-paper">
-          ${this.freshKeys.has(item.key) ? '<span class="note-new">새 한마디!</span>' : ''}
-          <p class="note-text">${escapeHtml(item.text)}</p>
-          <p class="note-author">${authorHtml}</p>
+        ${this.freshKeys.has(item.key) ? '<span class="msg-new note-new">NEW</span>' : ''}
+        <span class="msg-avatar">${escapeHtml(initial)}</span>
+        <div class="msg-body">
+          <p class="msg-who">${whoHtml}</p>
+          <p class="msg-text">${escapeHtml(item.text)}</p>
         </div>`;
       layer.appendChild(note);
       this.slotKeys[slot] = item.key;
     },
 
-    // 분필 공이 QR에서 자리까지 점선 궤적을 그리며 굴러감
+    // 공이 QR에서 카드 자리까지 점선 궤적을 그리며 날아감
     passBall(slot, done) {
       const svg = document.getElementById('passLayer');
       const pitch = document.getElementById('pitch');
@@ -890,7 +925,8 @@
       const h = pitch.clientHeight;
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
       const from = { x: this.QR_ORIGIN.x / 100 * w, y: this.QR_ORIGIN.y / 100 * h };
-      const to = { x: this.SLOTS[slot].x / 100 * w, y: this.SLOTS[slot].y / 100 * h };
+      // 카드 왼쪽 위 기준 자리에서 아바타 근처로 공이 도착
+      const to = { x: this.SLOTS[slot].x / 100 * w + 44, y: this.SLOTS[slot].y / 100 * h + 44 };
       const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - h * 0.22 };
 
       const ns = 'http://www.w3.org/2000/svg';
