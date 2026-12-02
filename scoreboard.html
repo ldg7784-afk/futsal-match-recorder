@@ -142,14 +142,9 @@
             </div>
           </div>
 
-          <!-- 프리미어리그 & EA FC 스타일 공식 매치 스탯 센터 (볼 점유율 + 총 슈팅) -->
+          <!-- 공식 매치 스탯 센터 (볼 점유율 전용) -->
           <div class="match-center-stats-box">
-            <div class="stats-box-header">
-              <span class="stats-title-tag">📊 OFFICIAL MATCH STATISTICS</span>
-              <span class="stats-sub-tag">실시간 공식 경기 데이터</span>
-            </div>
-
-            <!-- 스탯 1: 가로형 듀얼 볼 점유율 그래픽 (대형 굵은 바 + 고가시성) -->
+            <!-- 가로형 듀얼 볼 점유율 그래픽 (대형 굵은 바 + 고가시성) -->
             <div class="stat-row possession-stat-row">
               <div class="stat-info-line">
                 <span class="stat-val-left pos-big-val" id="statPossVal1">50%</span>
@@ -165,22 +160,6 @@
                   <div class="dual-bar-fill bar-fill-right pos-fill-orange" id="statPossBar2" style="width: 50%;">
                     <span class="bar-inner-text right-text" id="statPossInnerText2">50%</span>
                   </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- 스탯 2: 슈팅 (Total Shots) -->
-            <div class="stat-row">
-              <div class="stat-info-line">
-                <span class="stat-val-left" id="statShotsVal1">0</span>
-                <span class="stat-name-label">🎯 TOTAL SHOTS (총 슈팅)</span>
-                <span class="stat-val-right" id="statShotsVal2">0</span>
-              </div>
-              <div class="stat-dual-bar-wrap">
-                <div class="dual-bar-track">
-                  <div class="dual-bar-fill bar-fill-left" id="statShotsBar1" style="width: 50%;"></div>
-                  <div class="dual-bar-center-pin"></div>
-                  <div class="dual-bar-fill bar-fill-right" id="statShotsBar2" style="width: 50%;"></div>
                 </div>
               </div>
             </div>
@@ -322,16 +301,6 @@
                     <td class="stat-num-right" id="finalPossession2">50%</td>
                   </tr>
                   <tr>
-                    <td class="stat-num-left" id="finalShots1">0회</td>
-                    <td class="stat-center-category">총 슈팅 수</td>
-                    <td class="stat-num-right" id="finalShots2">0회</td>
-                  </tr>
-                  <tr>
-                    <td class="stat-num-left" id="finalTargets1">0회</td>
-                    <td class="stat-center-category">유효 슈팅</td>
-                    <td class="stat-num-right" id="finalTargets2">0회</td>
-                  </tr>
-                  <tr>
                     <td class="stat-num-left" id="finalFouls1">0회</td>
                     <td class="stat-center-category">팀 파울</td>
                     <td class="stat-num-right" id="finalFouls2">0회</td>
@@ -379,7 +348,7 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="scoreboard.js?v=6"></script>
+  <script src="scoreboard.js?v=7"></script>
 </body>
 
 </html>

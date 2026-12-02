@@ -865,9 +865,14 @@
           player.assists = Math.max(0, (player.assists || 0) + delta);
         } else if (action === 'fouls') {
           player.fouls = Math.max(0, (player.fouls || 0) + delta);
-          if (player.fouls >= 5) {
-            player.redCards = 1;
+          // ★ 파울 2개 누적 시 자동으로 퇴장(레드카드 1개) 및 출전 불가 자동 전환
+          if (player.fouls >= 2) {
+            player.redCards = Math.max(1, player.redCards || 0);
             player.isBanned = true;
+          } else if (delta < 0 && player.fouls < 2) {
+            // 실수로 파울을 2회 눌러 퇴장된 경우 -1로 즉시 복구 가능
+            player.redCards = 0;
+            player.isBanned = false;
           }
         } else if (action === 'redCards') {
           player.redCards = Math.max(0, (player.redCards || 0) + delta);
@@ -885,23 +890,23 @@
     },
 
     bindShots() {
-      document.getElementById('team1ShotPlus').addEventListener('click', () => {
+      document.getElementById('team1ShotPlus')?.addEventListener('click', () => {
         State.team1Shots = (State.team1Shots || 0) + 1;
         saveState(true, true);
         this.render();
       });
-      document.getElementById('team1ShotMinus').addEventListener('click', () => {
+      document.getElementById('team1ShotMinus')?.addEventListener('click', () => {
         State.team1Shots = Math.max(0, (State.team1Shots || 0) - 1);
         saveState(true, true);
         this.render();
       });
 
-      document.getElementById('team2ShotPlus').addEventListener('click', () => {
+      document.getElementById('team2ShotPlus')?.addEventListener('click', () => {
         State.team2Shots = (State.team2Shots || 0) + 1;
         saveState(true, true);
         this.render();
       });
-      document.getElementById('team2ShotMinus').addEventListener('click', () => {
+      document.getElementById('team2ShotMinus')?.addEventListener('click', () => {
         State.team2Shots = Math.max(0, (State.team2Shots || 0) - 1);
         saveState(true, true);
         this.render();
@@ -989,7 +994,7 @@
     },
 
     createPlayerRowHtml(p) {
-      const isBanned = p.isBanned || p.fouls >= 5 || p.redCards > 0;
+      const isBanned = p.isBanned || p.fouls >= 2 || p.redCards > 0;
       const statusBadge = isBanned
         ? `<span class="player-status-tag status-suspended">출전 불가</span>`
         : `<span class="player-status-tag status-active">출전 가능</span>`;
@@ -1029,9 +1034,9 @@
               </div>
             </div>
 
-            <div class="stat-unit ${p.fouls >= 5 ? 'foul-warning' : ''}" title="파울 (5회 누적 시 퇴장 및 출전불가)">
+            <div class="stat-unit ${p.fouls >= 2 ? 'foul-warning' : ''}" title="파울 (2회 누적 시 자동 퇴장 및 출전불가)">
               <span class="stat-label-icon foul-label">🟨 파울</span>
-              <span class="stat-num-val ${p.fouls >= 5 ? 'red-text' : ''}">${p.fouls}/5</span>
+              <span class="stat-num-val ${p.fouls >= 2 ? 'red-text' : ''}">${p.fouls}/2</span>
               <div class="stat-btns-pair">
                 <button class="btn-ctrl" data-pid="${p.id}" data-act="fouls" data-delta="-1" title="파울 -1">-</button>
                 <button class="btn-ctrl plus" data-pid="${p.id}" data-act="fouls" data-delta="1" title="파울 +1">+</button>
@@ -1091,8 +1096,10 @@
       document.getElementById('team1TotalRed').textContent = red1;
       document.getElementById('team2TotalRed').textContent = red2;
 
-      document.getElementById('team1ShotsDisplay').textContent = State.team1Shots || 0;
-      document.getElementById('team2ShotsDisplay').textContent = State.team2Shots || 0;
+      const s1Disp = document.getElementById('team1ShotsDisplay');
+      const s2Disp = document.getElementById('team2ShotsDisplay');
+      if (s1Disp) s1Disp.textContent = State.team1Shots || 0;
+      if (s2Disp) s2Disp.textContent = State.team2Shots || 0;
 
       const team1Players = State.players.filter(p => p.team === '1');
       const team2Players = State.players.filter(p => p.team === '2');

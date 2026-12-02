@@ -219,7 +219,7 @@
       const goals = p.goals || 0;
       const assists = p.assists || 0;
       const fouls = p.fouls || 0;
-      const isEjected = (fouls >= 5) || (p.redCards > 0) || p.isBanned;
+      const isEjected = (fouls >= 2) || (p.redCards > 0) || p.isBanned;
 
       // 방송용 공식 MVP 산출 공식:
       // 기본 평점 6.0 + (골 × 2.0) + (도움 × 1.2) - (파울 × 0.3)
@@ -245,7 +245,7 @@
     { id: "p3", name: "박도윤", studentNum: "10103", number: 9, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
     { id: "p4", name: "정예준", studentNum: "10104", number: 10, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
     { id: "p5", name: "최시우", studentNum: "10105", number: 11, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    
+
     { id: "p6", name: "강하준", studentNum: "10201", number: 1, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
     { id: "p7", name: "조은우", studentNum: "10202", number: 7, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
     { id: "p8", name: "윤지호", studentNum: "10203", number: 8, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
@@ -399,23 +399,11 @@
     if (inner1) inner1.textContent = pct1 >= 14 ? `${pct1}%` : '';
     if (inner2) inner2.textContent = pct2 >= 14 ? `${pct2}%` : '';
 
-    // 6. 총 슈팅 통계 그래픽 (총 슈팅만 표출, 유효슈팅·파울 바 제거)
+    // 6. 총 슈팅 통계 (볼 점유율 단독 표출 - 슈팅 바 제거됨, 안전 가드 유지)
     const shots1 = match.team1Shots || 0;
     const shots2 = match.team2Shots || 0;
-    const hudS1 = document.getElementById('hudShot1');
-    const hudS2 = document.getElementById('hudShot2');
-    if (hudS1) hudS1.textContent = shots1;
-    if (hudS2) hudS2.textContent = shots2;
-    document.getElementById('statShotsVal1').textContent = shots1;
-    document.getElementById('statShotsVal2').textContent = shots2;
-
-    const totalShots = Math.max(1, shots1 + shots2);
-    document.getElementById('statShotsBar1').style.width = `${Math.round((shots1 / totalShots) * 100)}%`;
-    document.getElementById('statShotsBar2').style.width = `${Math.round((shots2 / totalShots) * 100)}%`;
-
-    // 유효슈팅 (경기 종료 요약 모달용 계산 유지)
-    const target1 = Math.min(shots1, score1 + Math.round((shots1 - score1) * 0.5));
-    const target2 = Math.min(shots2, score2 + Math.round((shots2 - score2) * 0.5));
+    const target1 = 0;
+    const target2 = 0;
 
     // 7. 풋살 5파울 누적 인디케이터 (풋살 핵심 룰)
     renderFoulDots('team1FoulDots', 'team1FoulsCount', fouls1);
@@ -465,7 +453,7 @@
   }
 
   function createPlayerCardHtml(p) {
-    const isEjected = (p.fouls >= 5) || (p.redCards > 0) || p.isBanned;
+    const isEjected = (p.fouls >= 2) || (p.redCards > 0) || p.isBanned;
 
     // 스탯 배지
     const chips = [];
@@ -479,7 +467,7 @@
       chips.push(`<span class="stat-chip chip-foul" title="파울 ${p.fouls}회">🟨 ${p.fouls}파울</span>`);
     }
     if (isEjected) {
-      chips.push(`<span class="stat-chip chip-ejected" title="퇴장 (5파울 또는 레드카드)">🟥 퇴장</span>`);
+      chips.push(`<span class="stat-chip chip-ejected" title="퇴장 (파울 2회 누적 또는 레드카드)">🟥 퇴장</span>`);
     }
 
     const hasRealStudentNum = p.studentNum && p.studentNum !== '-' && !String(p.name || '').includes(String(p.studentNum));
@@ -563,15 +551,23 @@
       ? sc2.map(g => `<li>⚽ <strong>${g.name}</strong> (${g.studentNum}) - ${g.goals}골</li>`).join('')
       : '<li class="no-record">득점 없음</li>';
 
-    // 3. 통계 요약 (점유율 -> 슈팅 -> 유효슈팅 -> 파울 순)
-    document.getElementById('finalPossession1').textContent = `${pct1}%`;
-    document.getElementById('finalPossession2').textContent = `${pct2}%`;
-    document.getElementById('finalShots1').textContent = `${shots1}회`;
-    document.getElementById('finalShots2').textContent = `${shots2}회`;
-    document.getElementById('finalTargets1').textContent = `${targets1}회`;
-    document.getElementById('finalTargets2').textContent = `${targets2}회`;
-    document.getElementById('finalFouls1').textContent = `${f1}회`;
-    document.getElementById('finalFouls2').textContent = `${f2}회`;
+    // 3. 통계 요약 (볼 점유율, 팀 파울)
+    const fp1 = document.getElementById('finalPossession1');
+    const fp2 = document.getElementById('finalPossession2');
+    const fs1 = document.getElementById('finalShots1');
+    const fs2 = document.getElementById('finalShots2');
+    const ft1 = document.getElementById('finalTargets1');
+    const ft2 = document.getElementById('finalTargets2');
+    const ff1 = document.getElementById('finalFouls1');
+    const ff2 = document.getElementById('finalFouls2');
+    if (fp1) fp1.textContent = `${pct1}%`;
+    if (fp2) fp2.textContent = `${pct2}%`;
+    if (fs1) fs1.textContent = `${shots1}회`;
+    if (fs2) fs2.textContent = `${shots2}회`;
+    if (ft1) ft1.textContent = `${targets1}회`;
+    if (ft2) ft2.textContent = `${targets2}회`;
+    if (ff1) ff1.textContent = `${f1}회`;
+    if (ff2) ff2.textContent = `${f2}회`;
 
     // 4. 🌟 경기 MVP (Player of the Match) 계산 및 렌더링
     const mvp = calculateMatchMVP(match.players || [], t1Name, t2Name);
