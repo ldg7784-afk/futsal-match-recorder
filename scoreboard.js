@@ -731,7 +731,11 @@
       }
       for (const c of candidates) {
         const normC = c.replace(/\s+/g, '');
-        const partial = keys.find(k => k.replace(/\s+/g, '').includes(normC));
+        const partial = keys.find(k => {
+          const normK = k.replace(/\s+/g, '');
+          // 상단 안내 배너(긴 문장)를 일반 헤더로 오인하지 않도록 20자 이하 컬럼만 부분 일치 허용
+          return normK.length <= 20 && normK.includes(normC);
+        });
         if (partial && String(row[partial] || '').trim()) return String(row[partial]).trim();
       }
       return '';
@@ -749,13 +753,18 @@
         const json = await res.json();
         if (!json || !json.success || !Array.isArray(json.rows)) return;
 
+        const HEADER_PLACEHOLDERS = new Set([
+          '학번', '이름', '성명', '학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구'
+        ]);
         const parsed = [];
         json.rows.forEach((row, idx) => {
           const studentId = this.extractField(row, ['학번', '반번호', '번호']);
           const name = this.extractField(row, ['이름', '성명', '학생이름']);
           const text = this.extractField(row, ['학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구', '슬로건', '한마디']);
-          if (!text && !name) return;
-          if (!text) return; // 문구가 비어있는 미완성 행은 제외
+
+          // 문구가 비어 있거나 헤더 행 텍스트 자체가 섞인 경우 표시하지 않음
+          if (!text) return;
+          if (HEADER_PLACEHOLDERS.has(text) || HEADER_PLACEHOLDERS.has(studentId) || HEADER_PLACEHOLDERS.has(name)) return;
 
           const key = `${idx}_${studentId}_${name}_${text}`;
           parsed.push({

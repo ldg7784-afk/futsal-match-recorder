@@ -95,11 +95,43 @@ function parseRfc4180Csv(csvText) {
 
   // Filter completely empty rows
   const nonEmpty = matrix.filter(r => r.some(cell => cell !== ''));
-  if (nonEmpty.length === 0) return { headers: [], rows: [] };
+  if (nonEmpty.length === 0) return { headers: [], rows: [], headerRowIndex: 0 };
 
-  const headers = nonEmpty[0].map((h, idx) => h || `COL_${idx}`);
+  // Detect real header row (handles sheets with merged title/notice banner rows above headers)
+  const KNOWN_HEADER_TOKENS = [
+    '학번', '이름', '성명', '학교폭력예방문구', '예방문구', '문구',
+    '팀 이름', '팀이름', '타임스탬프', '대표자'
+  ];
+  let headerRowIndex = 0;
+  const scanLimit = Math.min(nonEmpty.length, 10);
+
+  for (let i = 0; i < scanLimit; i++) {
+    const cells = nonEmpty[i].map(c => String(c || '').replace(/\s+/g, '').trim()).filter(Boolean);
+    if (cells.length < 2) continue;
+    const matchCount = cells.filter(cell =>
+      KNOWN_HEADER_TOKENS.some(tok => {
+        const normTok = tok.replace(/\s+/g, '');
+        return cell === normTok || (cell.length <= 16 && cell.includes(normTok));
+      })
+    ).length;
+    if (matchCount >= 2) {
+      headerRowIndex = i;
+      break;
+    }
+  }
+
+  // Fallback: if row 0 is a single-cell title banner and row 1 has multiple columns, use row 1 as headers
+  if (headerRowIndex === 0 && nonEmpty.length >= 2) {
+    const row0NonEmpty = nonEmpty[0].filter(c => String(c || '').trim() !== '').length;
+    const row1NonEmpty = nonEmpty[1].filter(c => String(c || '').trim() !== '').length;
+    if (row0NonEmpty === 1 && row1NonEmpty >= 2) {
+      headerRowIndex = 1;
+    }
+  }
+
+  const headers = nonEmpty[headerRowIndex].map((h, idx) => h || `COL_${idx}`);
   const rows = [];
-  for (let i = 1; i < nonEmpty.length; i++) {
+  for (let i = headerRowIndex + 1; i < nonEmpty.length; i++) {
     const r = nonEmpty[i];
     const obj = {};
     headers.forEach((h, idx) => {
@@ -107,7 +139,7 @@ function parseRfc4180Csv(csvText) {
     });
     rows.push(obj);
   }
-  return { headers, rows };
+  return { headers, rows, headerRowIndex };
 }
 
 module.exports = async function handler(req, res) {
@@ -161,10 +193,11 @@ module.exports = async function handler(req, res) {
       });
     }
 
-    const { headers, rows } = parseRfc4180Csv(result.body);
+    const { headers, rows, headerRowIndex } = parseRfc4180Csv(result.body);
     return res.status(200).json({
       success: true,
       sheetPublic: true,
+      headerRowIndex,
       headers,
       rows,
       fetchedAt: new Date().toISOString()
