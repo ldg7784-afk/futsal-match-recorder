@@ -345,6 +345,243 @@
     .bracket-lock-chip.hidden {
       display: none;
     }
+
+    /* 학생 이름 클릭 -> 등번호(1~10 / 직접입력) 설정 UI */
+    .player-name-btn {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: transparent;
+      border: 1px solid transparent;
+      border-radius: 6px;
+      padding: 2px 6px;
+      margin-left: -6px;
+      cursor: pointer;
+      font-family: inherit;
+      transition: all 0.14s ease;
+      text-align: left;
+    }
+    .player-name-btn:hover {
+      background: #eff6ff;
+      border-color: #bfdbfe;
+    }
+    .player-jersey-pill {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 2px 7px;
+      border-radius: 999px;
+      background: #1e3a8a;
+      color: #ffffff;
+      white-space: nowrap;
+    }
+    .team-2-column .player-jersey-pill {
+      background: #c2410c;
+    }
+    .player-jersey-hint {
+      font-size: 10px;
+      color: #94a3b8;
+      font-weight: 600;
+    }
+
+    /* 출전 중 (5명) / 후보 선수 (2명) 구분 및 교체 UI */
+    .lineup-zone-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      font-weight: 800;
+      padding: 5px 10px;
+      border-radius: 8px;
+      margin-bottom: 0.45rem;
+      letter-spacing: -0.01em;
+    }
+    .lineup-zone-header.active-zone {
+      background: #ecfdf5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .lineup-zone-header.bench-zone {
+      background: #fffbeb;
+      color: #92400e;
+      border: 1px solid #fde68a;
+      margin-top: 0.85rem;
+    }
+    .bench-players-stack {
+      display: flex;
+      flex-direction: column;
+      gap: 0.45rem;
+      background: #f8fafc;
+      border: 1.5px dashed #cbd5e1;
+      border-radius: 10px;
+      padding: 0.55rem;
+    }
+    .bench-player-card {
+      background: #ffffff;
+      border: 1px solid #e2e8f0;
+      border-radius: 8px;
+      padding: 0.55rem 0.75rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      transition: all 0.15s ease;
+    }
+    .bench-player-card.sub-target-highlight,
+    .player-card.sub-target-highlight {
+      border: 2px solid #16a34a !important;
+      background: #f0fdf4 !important;
+      box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
+    }
+    .bench-player-card.sub-source-selected,
+    .player-card.sub-source-selected {
+      border: 2px solid #2563eb !important;
+      background: #eff6ff !important;
+      box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
+    }
+    .bench-stats-mini {
+      font-size: 11px;
+      color: #64748b;
+      display: flex;
+      gap: 6px;
+      flex-wrap: wrap;
+      margin-top: 2px;
+    }
+    .card-top-right-btns {
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      flex-shrink: 0;
+    }
+    .btn-sub-action {
+      font-family: inherit;
+      font-size: 11px;
+      font-weight: 800;
+      padding: 4px 9px;
+      border-radius: 6px;
+      border: 1px solid #bfdbfe;
+      background: #eff6ff;
+      color: #1d4ed8;
+      cursor: pointer;
+      transition: all 0.14s ease;
+      white-space: nowrap;
+    }
+    .btn-sub-action:hover {
+      background: #2563eb;
+      color: #ffffff;
+      border-color: #2563eb;
+    }
+    .btn-sub-action.btn-sub-in {
+      background: #ecfdf5;
+      color: #047857;
+      border-color: #6ee7b7;
+    }
+    .btn-sub-action.btn-sub-in:hover,
+    .btn-sub-action.btn-sub-confirm {
+      background: #16a34a;
+      color: #ffffff;
+      border-color: #16a34a;
+    }
+    .btn-sub-action.btn-sub-cancel-self {
+      background: #64748b;
+      color: #ffffff;
+      border-color: #64748b;
+    }
+    .sub-active-banner {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.5rem;
+      padding: 0.55rem 0.75rem;
+      margin-bottom: 0.55rem;
+      border-radius: 8px;
+      background: #1e3a8a;
+      color: #ffffff;
+      font-size: 12px;
+      font-weight: 700;
+      box-shadow: 0 4px 12px rgba(30, 58, 138, 0.22);
+    }
+    .sub-active-banner button {
+      background: rgba(255, 255, 255, 0.18);
+      border: 1px solid rgba(255, 255, 255, 0.35);
+      color: #ffffff;
+      border-radius: 5px;
+      padding: 3px 9px;
+      font-size: 11px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .sub-toast-floating {
+      position: fixed;
+      left: 50%;
+      bottom: 22px;
+      transform: translateX(-50%);
+      z-index: 99998;
+      background: #0f172a;
+      color: #ffffff;
+      border: 1.5px solid #22c55e;
+      padding: 9px 18px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 700;
+      box-shadow: 0 10px 25px rgba(15, 23, 42, 0.35);
+      pointer-events: none;
+      transition: opacity 0.25s ease;
+    }
+    .sub-toast-floating.hidden {
+      display: none;
+    }
+
+    /* 등번호 선택 모달 (1~10번 원터치 + 11번 이상 직접 기입) */
+    .jersey-grid-10 {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 0.5rem;
+      margin: 0.75rem 0 1rem;
+    }
+    .jersey-num-pick-btn {
+      height: 48px;
+      border-radius: 10px;
+      border: 1.5px solid #cbd5e1;
+      background: #f8fafc;
+      color: #0f172a;
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 16px;
+      font-weight: 800;
+      cursor: pointer;
+      transition: all 0.12s ease;
+    }
+    .jersey-num-pick-btn:hover {
+      background: #eff6ff;
+      border-color: #3b82f6;
+      color: #1d4ed8;
+      transform: translateY(-1px);
+    }
+    .jersey-num-pick-btn.selected {
+      background: #1d4ed8;
+      border-color: #1d4ed8;
+      color: #ffffff;
+      box-shadow: 0 4px 10px rgba(29, 78, 216, 0.28);
+    }
+    .custom-jersey-row {
+      display: flex;
+      gap: 0.5rem;
+      align-items: center;
+      padding-top: 0.75rem;
+      border-top: 1px solid #e2e8f0;
+    }
+    .custom-jersey-row input {
+      flex: 1;
+      height: 40px;
+      border-radius: 8px;
+      border: 1.5px solid #cbd5e1;
+      padding: 0 12px;
+      font-size: 14px;
+      font-weight: 700;
+    }
   </style>
 </head>
 <body>
@@ -551,7 +788,30 @@
     </div>
   </div>
 
+  <!-- 등번호 설정 모달 (학생 이름 클릭 -> 1~10번 원터치 또는 11번 이상 직접 기입) -->
+  <div class="modal-backdrop hidden" id="jerseyPickerModal">
+    <div class="modal-dialog glass-card" style="max-width: 400px;">
+      <div class="modal-header">
+        <h3 id="jerseyPickerTitle">등번호 선택</h3>
+        <button class="modal-close" id="closeJerseyPickerBtn">&times;</button>
+      </div>
+      <div class="modal-body">
+        <p style="font-size: 12.5px; color: #475569; margin-bottom: 0.35rem;">
+          <strong id="jerseyTargetPlayerName">선수</strong>의 번호를 선택하세요. (1~10번 원터치)
+        </p>
+        <div class="jersey-grid-10" id="jerseyQuickButtonsGrid"></div>
+        <div class="custom-jersey-row">
+          <input type="number" id="customJerseyInput" min="1" max="99" placeholder="11번 이상 직접 입력 (예: 15)">
+          <button type="button" class="btn-primary" id="applyCustomJerseyBtn">적용</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 교체 완료 안내 토스트 -->
+  <div id="subToastBanner" class="sub-toast-floating hidden"></div>
+
   <script src="futsal-sync.js?v=2"></script>
-  <script src="app.js?v=6"></script>
+  <script src="app.js?v=7"></script>
 </body>
 </html>

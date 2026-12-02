@@ -439,14 +439,21 @@
   }
 
   // =========================================================================
-  // 8. 5인 라인업 카드 렌더러 (공, 축구화, 옐로/레드카드)
+  // 8. 출전 5인 라인업 카드 렌더러 (후보 교체 실시간 반영 + N번 등번호 표출)
   // =========================================================================
   function renderPlayerCards(players) {
     const list1 = document.getElementById('team1ProfileList');
     const list2 = document.getElementById('team2ProfileList');
 
-    const t1 = players.filter(p => p.team === '1').slice(0, 5);
-    const t2 = players.filter(p => p.team === '2').slice(0, 5);
+    const t1All = players.filter(p => p.team === '1');
+    const t2All = players.filter(p => p.team === '2');
+
+    // 출전 중(isBench !== true) 5명 우선 표출 (교체 시 즉시 전광판 라인업 전환)
+    const t1Active = t1All.filter(p => !p.isBench);
+    const t2Active = t2All.filter(p => !p.isBench);
+
+    const t1 = (t1Active.length > 0 ? t1Active : t1All).slice(0, 5);
+    const t2 = (t2Active.length > 0 ? t2Active : t2All).slice(0, 5);
 
     list1.innerHTML = t1.map(p => createPlayerCardHtml(p)).join('');
     list2.innerHTML = t2.map(p => createPlayerCardHtml(p)).join('');
@@ -476,7 +483,7 @@
       <div class="broadcast-player-card ${isEjected ? 'is-ejected' : ''}">
         <div class="player-card-head">
           <div class="player-jersey-box">
-            <span class="jersey-num">#${p.number}</span>
+            <span class="jersey-num">${p.number}번</span>
           </div>
           <div class="player-name-row">
             <span class="p-name">${p.name}</span>

@@ -59,16 +59,16 @@
   // 기본 5 vs 5 라인업 생성기 (대진표에 선수 명단이 없을 때 사용)
   function createDefaultPlayers(team1Name, team2Name) {
     return [
-      { id: 'p1', name: '선수 1', studentNum: '-', number: 1, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p2', name: '선수 2', studentNum: '-', number: 2, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p3', name: '선수 3', studentNum: '-', number: 3, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p4', name: '선수 4', studentNum: '-', number: 4, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p5', name: '선수 5', studentNum: '-', number: 5, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p6', name: '선수 1', studentNum: '-', number: 1, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p7', name: '선수 2', studentNum: '-', number: 2, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p8', name: '선수 3', studentNum: '-', number: 3, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p9', name: '선수 4', studentNum: '-', number: 4, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-      { id: 'p10', name: '선수 5', studentNum: '-', number: 5, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false }
+      { id: 'p1', name: '선수 1', studentNum: '-', number: 1, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p2', name: '선수 2', studentNum: '-', number: 2, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p3', name: '선수 3', studentNum: '-', number: 3, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p4', name: '선수 4', studentNum: '-', number: 4, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p5', name: '선수 5', studentNum: '-', number: 5, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p6', name: '선수 1', studentNum: '-', number: 1, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p7', name: '선수 2', studentNum: '-', number: 2, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p8', name: '선수 3', studentNum: '-', number: 3, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p9', name: '선수 4', studentNum: '-', number: 4, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false },
+      { id: 'p10', name: '선수 5', studentNum: '-', number: 5, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false, isBench: false }
     ];
   }
 
@@ -86,7 +86,8 @@
           assists: 0,
           fouls: 0,
           redCards: 0,
-          isBanned: false
+          isBanned: false,
+          isBench: idx >= 5 // 상위 5명 출전 중, 나머지 2명 후보 선수
         }));
       }
       return Array.from({ length: 5 }, (_, idx) => ({
@@ -99,11 +100,29 @@
         assists: 0,
         fouls: 0,
         redCards: 0,
-        isBanned: false
+        isBanned: false,
+        isBench: false
       }));
     };
 
     return [...buildForSide(teamA, '1'), ...buildForSide(teamB, '2')];
+  }
+
+  // 출전(5명) / 후보(나머지) 플래그 보정 헬퍼
+  function normalizeTeamBenchFlags(players) {
+    ['1', '2'].forEach(team => {
+      const teamList = players.filter(p => p.team === team);
+      const hasExplicitBench = teamList.some(p => typeof p.isBench === 'boolean');
+      if (!hasExplicitBench) {
+        teamList.forEach((p, idx) => {
+          p.isBench = idx >= 5;
+        });
+      } else {
+        teamList.forEach(p => {
+          p.isBench = Boolean(p.isBench);
+        });
+      }
+    });
   }
 
   // 초고속 실시간 브로드캐스트 채널 버스 (동일 기기 0ms 동기화)
@@ -336,6 +355,7 @@
           if (typeof p.isBanned !== 'boolean') p.isBanned = false;
           if (!p.studentNum) p.studentNum = '-';
         });
+        normalizeTeamBenchFlags(this.players);
         if (typeof this.team1Shots !== 'number') this.team1Shots = 0;
         if (typeof this.team2Shots !== 'number') this.team2Shots = 0;
         if (typeof this.isMatchEnded !== 'boolean') this.isMatchEnded = false;
@@ -397,6 +417,7 @@
 
   // 특정 남자부 토너먼트 경기(M_M1 ~ M_M7)로 즉시 전환
   function selectTournamentMatch(matchId, forceFresh = false) {
+    SubMode.cancel();
     // 1. 기존 진행 경기 타이머 일시정지 & 아카이브 보존
     if (State.timer && State.timer.isRunning) {
       TimerModule.pause(false);
@@ -778,6 +799,103 @@
     }
   };
 
+  // 교체(출전 5명 <-> 후보 2명) 및 등번호 선택 상태
+  const SubMode = {
+    active: false,
+    team: null,
+    sourcePlayerId: null,
+    sourceIsBench: false,
+    toastTimer: null,
+
+    cancel() {
+      this.active = false;
+      this.team = null;
+      this.sourcePlayerId = null;
+      this.sourceIsBench = false;
+    },
+
+    showToast(msg) {
+      const el = document.getElementById('subToastBanner');
+      if (!el) return;
+      el.textContent = msg;
+      el.classList.remove('hidden');
+      if (this.toastTimer) clearTimeout(this.toastTimer);
+      this.toastTimer = setTimeout(() => {
+        el.classList.add('hidden');
+      }, 2800);
+    }
+  };
+
+  const JerseyPicker = {
+    targetPlayerId: null,
+
+    open(playerId) {
+      const player = State.players.find(p => p.id === playerId);
+      if (!player) return;
+      this.targetPlayerId = playerId;
+
+      const nameEl = document.getElementById('jerseyTargetPlayerName');
+      const gridEl = document.getElementById('jerseyQuickButtonsGrid');
+      const customInput = document.getElementById('customJerseyInput');
+      const modal = document.getElementById('jerseyPickerModal');
+
+      if (nameEl) nameEl.textContent = player.name;
+      if (customInput) customInput.value = player.number > 10 ? String(player.number) : '';
+
+      if (gridEl) {
+        gridEl.innerHTML = Array.from({ length: 10 }, (_, idx) => {
+          const n = idx + 1;
+          const isSelected = Number(player.number) === n;
+          return `<button type="button" class="jersey-num-pick-btn ${isSelected ? 'selected' : ''}" data-pick-jersey="${n}">${n}번</button>`;
+        }).join('');
+      }
+
+      if (modal) modal.classList.remove('hidden');
+    },
+
+    close() {
+      this.targetPlayerId = null;
+      document.getElementById('jerseyPickerModal')?.classList.add('hidden');
+    },
+
+    apply(num) {
+      const parsed = parseInt(num, 10);
+      if (isNaN(parsed) || parsed < 1 || parsed > 99) {
+        alert('1 ~ 99 사이의 번호를 입력해 주세요.');
+        return;
+      }
+      const player = State.players.find(p => p.id === this.targetPlayerId);
+      if (!player) return;
+      player.number = parsed;
+      this.close();
+      saveState(true, true);
+      OperatorManager.render();
+      SubMode.showToast(`👕 ${player.name} → ${parsed}번 설정 완료`);
+    },
+
+    bindEvents() {
+      document.getElementById('closeJerseyPickerBtn')?.addEventListener('click', () => this.close());
+      document.getElementById('jerseyPickerModal')?.addEventListener('click', (e) => {
+        if (e.target.id === 'jerseyPickerModal') this.close();
+      });
+      document.getElementById('jerseyQuickButtonsGrid')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-pick-jersey]');
+        if (!btn) return;
+        this.apply(btn.getAttribute('data-pick-jersey'));
+      });
+      document.getElementById('applyCustomJerseyBtn')?.addEventListener('click', () => {
+        const val = document.getElementById('customJerseyInput')?.value;
+        this.apply(val);
+      });
+      document.getElementById('customJerseyInput')?.addEventListener('keydown', (e) => {
+        if (e.key === 'Enter') {
+          e.preventDefault();
+          this.apply(e.target.value);
+        }
+      });
+    }
+  };
+
   // =========================================================================
   // 경기 기록 운영원 매니저
   // =========================================================================
@@ -786,6 +904,7 @@
       this.bindInputs();
       this.bindEndMatch();
       this.bindShots();
+      JerseyPicker.bindEvents();
       this.render();
     },
 
@@ -845,8 +964,15 @@
         this.addNewPlayer();
       });
 
-      // 스탯 조작 이벤트 위임
+      // 스탯 · 등번호 · 선수 교체 이벤트 위임
       const handleAction = (e) => {
+        const cancelSubBtn = e.target.closest('[data-cancel-sub]');
+        if (cancelSubBtn) {
+          SubMode.cancel();
+          this.render();
+          return;
+        }
+
         const btn = e.target.closest('button');
         if (!btn) return;
 
@@ -857,6 +983,43 @@
         if (!player) return;
 
         const action = btn.getAttribute('data-act');
+
+        // 1) 학생 이름 클릭 -> 등번호 선택 모달 (1~10번 원터치 + 11번 이상 직접 기입)
+        if (action === 'editJersey') {
+          JerseyPicker.open(pid);
+          return;
+        }
+
+        // 2) 출전(5명) <-> 후보(2명) 2-터치 즉시 교체
+        if (action === 'subTrigger') {
+          // 이미 교체 모드에서 자기 자신을 다시 누르면 취소
+          if (SubMode.active && SubMode.sourcePlayerId === pid) {
+            SubMode.cancel();
+            this.render();
+            return;
+          }
+
+          // 교체 대상 선택 완료 (같은 팀 + 서로 다른 출전/후보 상태)
+          if (SubMode.active && SubMode.team === player.team && SubMode.sourceIsBench !== Boolean(player.isBench)) {
+            this.executeSubstitution(SubMode.sourcePlayerId, pid);
+            return;
+          }
+
+          // 교체 불가 체크: 벤치에서 출전불가 선수를 바로 투입하려는 경우 방지
+          const isBanned = player.isBanned || player.fouls >= 2 || player.redCards > 0;
+          if (player.isBench && isBanned) {
+            alert(`${player.name} 선수는 현재 [출전 불가] 상태입니다. 출전금지 해제 후 투입해 주세요.`);
+            return;
+          }
+
+          SubMode.active = true;
+          SubMode.team = player.team;
+          SubMode.sourcePlayerId = pid;
+          SubMode.sourceIsBench = Boolean(player.isBench);
+          this.render();
+          return;
+        }
+
         const delta = parseInt(btn.getAttribute('data-delta') || 0, 10);
 
         if (action === 'goals') {
@@ -887,6 +1050,43 @@
 
       document.getElementById('team1PlayersList').addEventListener('click', handleAction);
       document.getElementById('team2PlayersList').addEventListener('click', handleAction);
+    },
+
+    executeSubstitution(sourceId, targetId) {
+      const idxA = State.players.findIndex(p => p.id === sourceId);
+      const idxB = State.players.findIndex(p => p.id === targetId);
+      if (idxA === -1 || idxB === -1) {
+        SubMode.cancel();
+        this.render();
+        return;
+      }
+
+      const pA = State.players[idxA];
+      const pB = State.players[idxB];
+
+      const incoming = pA.isBench ? pA : pB;
+      const outgoing = pA.isBench ? pB : pA;
+
+      // 투입 선수가 출전 불가 상태면 차단
+      if (incoming.isBanned || incoming.fouls >= 2 || incoming.redCards > 0) {
+        alert(`${incoming.name} 선수는 현재 [출전 불가] 상태입니다.`);
+        SubMode.cancel();
+        this.render();
+        return;
+      }
+
+      // isBench 상태 교환 + 배열 위치 교환(전광판 5인 슬롯 자리에 그대로 투입됨)
+      const tmpBench = pA.isBench;
+      pA.isBench = pB.isBench;
+      pB.isBench = tmpBench;
+
+      State.players[idxA] = pB;
+      State.players[idxB] = pA;
+
+      SubMode.cancel();
+      saveState(true, true);
+      this.render();
+      SubMode.showToast(`🔄 교체 완료: ${outgoing.name}(OUT) ⇄ ${incoming.name}(IN)`);
     },
 
     bindShots() {
@@ -971,6 +1171,7 @@
         return;
       }
 
+      const activeCount = State.players.filter(p => p.team === team && !p.isBench).length;
       State.players.push({
         id: 'p_' + Date.now(),
         name,
@@ -981,7 +1182,8 @@
         assists: 0,
         fouls: 0,
         redCards: 0,
-        isBanned: false
+        isBanned: false,
+        isBench: activeCount >= 5
       });
 
       document.getElementById('addPlayerModal').classList.add('hidden');
@@ -993,26 +1195,47 @@
       this.render();
     },
 
-    createPlayerRowHtml(p) {
+    createPlayerRowHtml(p, hasBenchPlayers) {
       const isBanned = p.isBanned || p.fouls >= 2 || p.redCards > 0;
       const statusBadge = isBanned
         ? `<span class="player-status-tag status-suspended">출전 불가</span>`
-        : `<span class="player-status-tag status-active">출전 가능</span>`;
+        : `<span class="player-status-tag status-active">출전 중</span>`;
+
+      const isSubSource = SubMode.active && SubMode.sourcePlayerId === p.id;
+      const isSubTarget = SubMode.active && SubMode.team === p.team && SubMode.sourceIsBench === true;
+
+      let subBtnHtml = '';
+      if (hasBenchPlayers) {
+        if (isSubSource) {
+          subBtnHtml = `<button type="button" class="btn-sub-action btn-sub-cancel-self" data-pid="${p.id}" data-act="subTrigger">교체 취소</button>`;
+        } else if (isSubTarget) {
+          subBtnHtml = `<button type="button" class="btn-sub-action btn-sub-confirm" data-pid="${p.id}" data-act="subTrigger">🔽 이 선수와 교체</button>`;
+        } else {
+          subBtnHtml = `<button type="button" class="btn-sub-action" data-pid="${p.id}" data-act="subTrigger" title="후보 선수와 교체">🔄 교체</button>`;
+        }
+      }
+
+      const hasExtraStudentNum = p.studentNum && p.studentNum !== '-' && !String(p.name || '').includes(String(p.studentNum));
 
       return `
-        <div class="player-card ${isBanned ? 'banned-card' : ''}">
+        <div class="player-card ${isBanned ? 'banned-card' : ''} ${isSubSource ? 'sub-source-selected' : ''} ${isSubTarget ? 'sub-target-highlight' : ''}">
           <div class="player-card-top-row">
             <div class="player-identity">
-              <span class="player-num">#${p.number}</span>
               <div class="player-name-wrap">
-                <span class="player-name-text">${p.name}</span>
-                <span class="player-snum-text">(${p.studentNum || '-'})</span>
+                <button type="button" class="player-name-btn" data-pid="${p.id}" data-act="editJersey" title="클릭하여 등번호(1~10번 / 직접입력) 변경">
+                  <span class="player-name-text">${p.name}</span>
+                  ${hasExtraStudentNum ? `<span class="player-snum-text">(${p.studentNum})</span>` : ''}
+                  <span class="player-jersey-pill">${p.number}번</span>
+                </button>
                 ${statusBadge}
               </div>
             </div>
-            <button class="btn-toggle-ban ${p.isBanned ? 'banned-active' : ''}" data-pid="${p.id}" data-act="toggleBan" title="출전 가능 / 출전 불가 상태 전환">
-              ${p.isBanned ? '출전금지 해제' : '출전불가 설정'}
-            </button>
+            <div class="card-top-right-btns">
+              ${subBtnHtml}
+              <button class="btn-toggle-ban ${p.isBanned ? 'banned-active' : ''}" data-pid="${p.id}" data-act="toggleBan" title="출전 가능 / 출전 불가 상태 전환">
+                ${p.isBanned ? '출전금지 해제' : '출전불가'}
+              </button>
+            </div>
           </div>
 
           <div class="player-actions-row">
@@ -1054,6 +1277,91 @@
           </div>
         </div>
       `;
+    },
+
+    createBenchRowHtml(p) {
+      const isBanned = p.isBanned || p.fouls >= 2 || p.redCards > 0;
+      const isSubSource = SubMode.active && SubMode.sourcePlayerId === p.id;
+      const isSubTarget = SubMode.active && SubMode.team === p.team && SubMode.sourceIsBench === false && !isBanned;
+      const hasExtraStudentNum = p.studentNum && p.studentNum !== '-' && !String(p.name || '').includes(String(p.studentNum));
+
+      const statTags = [];
+      if (p.goals > 0) statTags.push(`⚽ ${p.goals}골`);
+      if (p.assists > 0) statTags.push(`👟 ${p.assists}도움`);
+      if (p.fouls > 0) statTags.push(`🟨 ${p.fouls}/2파울`);
+      if (isBanned) statTags.push(`🟥 출전불가`);
+
+      let subBtnHtml = '';
+      if (isBanned) {
+        subBtnHtml = `<button class="btn-toggle-ban banned-active" data-pid="${p.id}" data-act="toggleBan">출전금지 해제</button>`;
+      } else if (isSubSource) {
+        subBtnHtml = `<button type="button" class="btn-sub-action btn-sub-cancel-self" data-pid="${p.id}" data-act="subTrigger">선택 취소</button>`;
+      } else if (isSubTarget) {
+        subBtnHtml = `<button type="button" class="btn-sub-action btn-sub-confirm" data-pid="${p.id}" data-act="subTrigger">🔼 이 선수 투입</button>`;
+      } else {
+        subBtnHtml = `<button type="button" class="btn-sub-action btn-sub-in" data-pid="${p.id}" data-act="subTrigger" title="출전 선수와 교체 투입">🔼 투입 (교체)</button>`;
+      }
+
+      return `
+        <div class="bench-player-card ${isSubSource ? 'sub-source-selected' : ''} ${isSubTarget ? 'sub-target-highlight' : ''}">
+          <div style="min-width:0;">
+            <button type="button" class="player-name-btn" data-pid="${p.id}" data-act="editJersey" title="클릭하여 등번호(1~10번 / 직접입력) 변경">
+              <span class="player-name-text" style="font-size:13.5px;">${p.name}</span>
+              ${hasExtraStudentNum ? `<span class="player-snum-text">(${p.studentNum})</span>` : ''}
+              <span class="player-jersey-pill">${p.number}번</span>
+            </button>
+            ${statTags.length > 0 ? `<div class="bench-stats-mini">${statTags.map(t => `<span>${t}</span>`).join('')}</div>` : ''}
+          </div>
+          <div class="card-top-right-btns">
+            ${subBtnHtml}
+          </div>
+        </div>
+      `;
+    },
+
+    renderTeamColumnHtml(teamPlayers, teamSide) {
+      const starters = teamPlayers.filter(p => !p.isBench);
+      const bench = teamPlayers.filter(p => p.isBench);
+      const hasBench = bench.length > 0;
+
+      let subBannerHtml = '';
+      if (SubMode.active && SubMode.team === teamSide) {
+        const src = State.players.find(p => p.id === SubMode.sourcePlayerId);
+        if (src) {
+          const guide = SubMode.sourceIsBench
+            ? `🔼 [IN] ${src.name}(${src.number}번) 투입 → 나갈 출전 선수의 [이 선수와 교체]를 누르세요`
+            : `🔽 [OUT] ${src.name}(${src.number}번) 교체 → 들어올 후보 선수의 [이 선수 투입]을 누르세요`;
+          subBannerHtml = `
+            <div class="sub-active-banner">
+              <span>${guide}</span>
+              <button type="button" data-cancel-sub="1">취소</button>
+            </div>
+          `;
+        }
+      }
+
+      const activeHtml = `
+        <div class="lineup-zone-header active-zone">
+          <span>🟢 출전 중 (필드 ${starters.length}명 · 전광판 표출)</span>
+          <span style="font-size:10.5px; font-weight:600; opacity:0.85;">이름 클릭 → 등번호 설정</span>
+        </div>
+        ${starters.map(p => this.createPlayerRowHtml(p, hasBench)).join('')}
+      `;
+
+      const benchHtml = `
+        <div class="lineup-zone-header bench-zone">
+          <span>🪑 후보 선수 (벤치 ${bench.length}명)</span>
+          <span style="font-size:10.5px; font-weight:600; opacity:0.85;">${hasBench ? '투입 버튼 → 2터치 즉시 교체' : '후보 없음'}</span>
+        </div>
+        <div class="bench-players-stack">
+          ${hasBench
+            ? bench.map(p => this.createBenchRowHtml(p)).join('')
+            : '<div style="font-size:11.5px; color:#94a3b8; text-align:center; padding:0.4rem;">등록된 후보 선수가 없습니다. 우측 상단 [+ 선수 추가]로 추가할 수 있습니다.</div>'
+          }
+        </div>
+      `;
+
+      return subBannerHtml + activeHtml + benchHtml;
     },
 
     render() {
@@ -1104,11 +1412,16 @@
       const team1Players = State.players.filter(p => p.team === '1');
       const team2Players = State.players.filter(p => p.team === '2');
 
-      document.getElementById('team1CountBadge').textContent = `${team1Players.length}명`;
-      document.getElementById('team2CountBadge').textContent = `${team2Players.length}명`;
+      const t1Starters = team1Players.filter(p => !p.isBench).length;
+      const t1Bench = team1Players.filter(p => p.isBench).length;
+      const t2Starters = team2Players.filter(p => !p.isBench).length;
+      const t2Bench = team2Players.filter(p => p.isBench).length;
 
-      document.getElementById('team1PlayersList').innerHTML = team1Players.map(p => this.createPlayerRowHtml(p)).join('');
-      document.getElementById('team2PlayersList').innerHTML = team2Players.map(p => this.createPlayerRowHtml(p)).join('');
+      document.getElementById('team1CountBadge').textContent = `출전 ${t1Starters} · 후보 ${t1Bench}`;
+      document.getElementById('team2CountBadge').textContent = `출전 ${t2Starters} · 후보 ${t2Bench}`;
+
+      document.getElementById('team1PlayersList').innerHTML = this.renderTeamColumnHtml(team1Players, '1');
+      document.getElementById('team2PlayersList').innerHTML = this.renderTeamColumnHtml(team2Players, '2');
     }
   };
 
