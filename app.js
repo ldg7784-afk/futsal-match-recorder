@@ -1,36 +1,112 @@
 /**
  * 학교폭력예방 풋살대회 경기 기록 운영 시스템 (app.js)
- * 신규 요구사항 구현:
- * 1. 파울 5개 누적 시 자동으로 퇴장(레드카드 1개) 및 '출전 불가' 자동 전환
- * 2. 수동 퇴장/출전 불가 제어 버튼 지원
- * 3. 학번(studentNumber) 필드 지원 (전광판 득점자 표시용)
- * 4. 팀별 슈팅 수(shots) 카운터 제어
- * 5. 경기 종료(endMatch) 플래그 지원 -> 전광판 결과 화면 트리거
- * 6. LocalStorage를 통한 학생 전광판(scoreboard.html) 실시간 동기화
+ * - 남자부 8강~결승(총 7경기) 대진표 기반 경기 선택 및 자동 팀·선수 명단 연동
+ * - 경기 시간 규칙:
+ *   · 8강·4강: 전반 7분 30초 / 휴식 1분 / 후반 7분 30초
+ *   · 결승전:  전반 15분 / 휴식 2분 30초 / 후반 15분 (총 30분)
+ * - 파울 5개 누적 시 자동 퇴장(레드카드 1개) 및 '출전 불가' 전환
+ * - 노트북 ⇄ 태블릿 ⇄ 스마트 전광판 크로스 디바이스 클라우드 실시간 동기화
  */
 
 (function () {
   'use strict';
 
-  // 초기 5 vs 5 라인업 (학번 및 퇴장/출전불가 상태 포함)
-  const INITIAL_PLAYERS = [
-    { id: "p1", name: "김민준", studentNum: "10101", number: 1, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p2", name: "이서준", studentNum: "10102", number: 7, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p3", name: "박도윤", studentNum: "10103", number: 9, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p4", name: "정예준", studentNum: "10104", number: 10, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p5", name: "최시우", studentNum: "10105", number: 11, team: "1", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    
-    { id: "p6", name: "강하준", studentNum: "10201", number: 1, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p7", name: "조은우", studentNum: "10202", number: 7, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p8", name: "윤지호", studentNum: "10203", number: 8, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p9", name: "장유준", studentNum: "10204", number: 10, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
-    { id: "p10", name: "임선우", studentNum: "10205", number: 18, team: "2", goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false }
-  ];
-
   const STORAGE_KEY = 'futsal_shared_match_state';
   const POSSESSION_STORAGE_KEY = 'futsal_possession_data';
+  const TOURNAMENT_STORAGE_KEY = 'futsal_tournament_v3_sheet_sync';
+  const MATCH_ARCHIVE_KEY = 'futsal_match_archive_v1';
 
-  // 초고속 실시간 브로드캐스트 채널 버스 (0ms 딜레이 동기화)
+  // 남자부 토너먼트 7경기 정의 (8강 4경기 · 4강 2경기 · 결승 1경기)
+  const TOURNAMENT_MATCH_SLOTS = [
+    { matchId: 'M_M1', shortLabel: '8강 1경기', matchLabel: '남자부 8강 제1경기', roundName: '남자부 8강', isFinal: false, fallbackA: '8강 1경기 A팀', fallbackB: '8강 1경기 B팀' },
+    { matchId: 'M_M2', shortLabel: '8강 2경기', matchLabel: '남자부 8강 제2경기', roundName: '남자부 8강', isFinal: false, fallbackA: '8강 2경기 A팀', fallbackB: '8강 2경기 B팀' },
+    { matchId: 'M_M3', shortLabel: '8강 3경기', matchLabel: '남자부 8강 제3경기', roundName: '남자부 8강', isFinal: false, fallbackA: '8강 3경기 A팀', fallbackB: '8강 3경기 B팀' },
+    { matchId: 'M_M4', shortLabel: '8강 4경기', matchLabel: '남자부 8강 제4경기', roundName: '남자부 8강', isFinal: false, fallbackA: '8강 4경기 A팀', fallbackB: '8강 4경기 B팀' },
+    { matchId: 'M_M5', shortLabel: '4강 1경기', matchLabel: '남자부 4강 제1경기', roundName: '남자부 4강', isFinal: false, fallbackA: '8강 1경기 승자', fallbackB: '8강 2경기 승자' },
+    { matchId: 'M_M6', shortLabel: '4강 2경기', matchLabel: '남자부 4강 제2경기', roundName: '남자부 4강', isFinal: false, fallbackA: '8강 3경기 승자', fallbackB: '8강 4경기 승자' },
+    { matchId: 'M_M7', shortLabel: '결승전', matchLabel: '남자부 결승전', roundName: '남자부 결승', isFinal: true, fallbackA: '4강 1경기 승자', fallbackB: '4강 2경기 승자' }
+  ];
+
+  // 8강·4강 vs 결승전 전후반 및 하프타임 휴식 규정(초 단위)
+  function getPeriodRules(isFinal) {
+    if (isFinal) {
+      return {
+        first_half: 15 * 60,   // 15분 00초
+        halftime: 150,         // 2분 30초
+        second_half: 15 * 60   // 15분 00초
+      };
+    }
+    return {
+      first_half: 450,         // 7분 30초
+      halftime: 60,            // 1분 00초
+      second_half: 450         // 7분 30초
+    };
+  }
+
+  function formatMMSS(sec) {
+    const s = Math.max(0, Math.floor(sec || 0));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+  }
+
+  function getPeriodLabelKo(period) {
+    if (period === 'halftime') return '하프타임 휴식';
+    if (period === 'second_half') return '후반전';
+    return '전반전';
+  }
+
+  // 기본 5 vs 5 라인업 생성기 (대진표에 선수 명단이 없을 때 사용)
+  function createDefaultPlayers(team1Name, team2Name) {
+    return [
+      { id: 'p1', name: '선수 1', studentNum: '-', number: 1, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p2', name: '선수 2', studentNum: '-', number: 2, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p3', name: '선수 3', studentNum: '-', number: 3, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p4', name: '선수 4', studentNum: '-', number: 4, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p5', name: '선수 5', studentNum: '-', number: 5, team: '1', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p6', name: '선수 1', studentNum: '-', number: 1, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p7', name: '선수 2', studentNum: '-', number: 2, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p8', name: '선수 3', studentNum: '-', number: 3, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p9', name: '선수 4', studentNum: '-', number: 4, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false },
+      { id: 'p10', name: '선수 5', studentNum: '-', number: 5, team: '2', goals: 0, assists: 0, fouls: 0, redCards: 0, isBanned: false }
+    ];
+  }
+
+  function buildPlayersFromTournamentTeams(teamA, teamB) {
+    const buildForSide = (teamObj, side) => {
+      const roster = teamObj && Array.isArray(teamObj.rosterPlayers) ? teamObj.rosterPlayers : [];
+      if (roster.length > 0) {
+        return roster.slice(0, 7).map((rp, idx) => ({
+          id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
+          name: rp.name || `선수 ${idx + 1}`,
+          studentNum: rp.studentNum || '-',
+          number: rp.number || rp.slotNumber || (idx + 1),
+          team: side,
+          goals: 0,
+          assists: 0,
+          fouls: 0,
+          redCards: 0,
+          isBanned: false
+        }));
+      }
+      return Array.from({ length: 5 }, (_, idx) => ({
+        id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
+        name: `선수 ${idx + 1}`,
+        studentNum: '-',
+        number: idx + 1,
+        team: side,
+        goals: 0,
+        assists: 0,
+        fouls: 0,
+        redCards: 0,
+        isBanned: false
+      }));
+    };
+
+    return [...buildForSide(teamA, '1'), ...buildForSide(teamB, '2')];
+  }
+
+  // 초고속 실시간 브로드캐스트 채널 버스 (동일 기기 0ms 동기화)
   const SyncBus = {
     channel: typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('futsal_sync_bus') : null,
     post(type, data = {}) {
@@ -51,32 +127,210 @@
     }
   };
 
+  // =========================================================================
+  // 대진표(tournament.html) 실시간 연동 브리지
+  // =========================================================================
+  const TournamentBridge = {
+    data: null,
+
+    load() {
+      try {
+        const raw = localStorage.getItem(TOURNAMENT_STORAGE_KEY);
+        if (raw) {
+          this.data = JSON.parse(raw);
+        }
+      } catch (_) {}
+      return this.data;
+    },
+
+    getTeamById(teamId) {
+      if (!teamId || !this.data) return null;
+      const list = Array.isArray(this.data.teams) ? this.data.teams : [];
+      return list.find(t => t.teamId === teamId) || null;
+    },
+
+    getBracketMatch(matchId) {
+      if (!this.data || !Array.isArray(this.data.matches)) return null;
+      return this.data.matches.find(m => m.matchId === matchId) || null;
+    },
+
+    getSlotMeta(matchId) {
+      return TOURNAMENT_MATCH_SLOTS.find(s => s.matchId === matchId) || TOURNAMENT_MATCH_SLOTS[0];
+    },
+
+    getMatchInfo(matchId) {
+      const slot = this.getSlotMeta(matchId);
+      const bm = this.getBracketMatch(matchId);
+      const teamA = bm && bm.teamAId ? this.getTeamById(bm.teamAId) : null;
+      const teamB = bm && bm.teamBId ? this.getTeamById(bm.teamBId) : null;
+
+      return {
+        ...slot,
+        bracketMatch: bm,
+        teamA,
+        teamB,
+        teamAId: bm ? bm.teamAId : null,
+        teamBId: bm ? bm.teamBId : null,
+        teamAName: teamA ? teamA.teamName : ((bm && bm.teamASourceLabel) || slot.fallbackA),
+        teamBName: teamB ? teamB.teamName : ((bm && bm.teamBSourceLabel) || slot.fallbackB),
+        isAssigned: Boolean(teamA && teamB),
+        status: bm ? bm.status : '대기',
+        scoreA: bm ? (bm.scoreA || 0) : 0,
+        scoreB: bm ? (bm.scoreB || 0) : 0,
+        winnerTeamId: bm ? bm.winnerTeamId : null
+      };
+    },
+
+    // 경기 종료 확정 시 대진표 결과에도 자동 반영 및 다음 라운드 진출
+    confirmInBracket(matchId, scoreA, scoreB, tieWinnerTeamId = null) {
+      this.load();
+      if (!this.data || !Array.isArray(this.data.matches)) return { updated: false };
+      const match = this.data.matches.find(m => m.matchId === matchId);
+      if (!match || !match.teamAId || !match.teamBId) return { updated: false };
+      if (match.status === '확정') return { updated: false, alreadyConfirmed: true };
+
+      let winnerTeamId = null;
+      let loserTeamId = null;
+      let winMethod = '정규점수';
+
+      if (scoreA > scoreB) {
+        winnerTeamId = match.teamAId;
+        loserTeamId = match.teamBId;
+      } else if (scoreB > scoreA) {
+        winnerTeamId = match.teamBId;
+        loserTeamId = match.teamAId;
+      } else if (tieWinnerTeamId && (tieWinnerTeamId === match.teamAId || tieWinnerTeamId === match.teamBId)) {
+        winnerTeamId = tieWinnerTeamId;
+        loserTeamId = tieWinnerTeamId === match.teamAId ? match.teamBId : match.teamAId;
+        winMethod = '승부차기/판정승';
+      } else {
+        return { updated: false, needTieBreaker: true };
+      }
+
+      match.scoreA = scoreA;
+      match.scoreB = scoreB;
+      match.winnerTeamId = winnerTeamId;
+      match.loserTeamId = loserTeamId;
+      match.winMethod = winMethod;
+      match.status = '확정';
+      match.confirmedAt = new Date().toISOString();
+
+      if (match.nextMatchId && match.nextSlot) {
+        const nextM = this.data.matches.find(m => m.matchId === match.nextMatchId);
+        if (nextM) {
+          if (match.nextSlot === 'A') nextM.teamAId = winnerTeamId;
+          else nextM.teamBId = winnerTeamId;
+        }
+      }
+
+      const maleMatches = this.data.matches.filter(m => m.division === '남자부');
+      const nextActive = maleMatches.find(m => m.status !== '확정' && m.teamAId && m.teamBId);
+      maleMatches.forEach(m => {
+        if (m.status !== '확정') {
+          m.status = (nextActive && m.matchId === nextActive.matchId) ? '진행' : '대기';
+        }
+      });
+
+      if (!this.data.tournament) {
+        this.data.tournament = { tournamentId: 'TRN_' + Date.now(), status: '진행', currentMatchId: null };
+      }
+      this.data.tournament.currentMatchId = nextActive ? nextActive.matchId : null;
+      this.data.tournament.status = nextActive ? '진행' : '종료';
+      this.data.updatedAt = Date.now();
+
+      try {
+        localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(this.data));
+        SyncBus.post('MATCH_CONFIRMED_EVENT', this.data);
+        if (window.FutsalCloudSync) {
+          window.FutsalCloudSync.push('tournament', this.data, { immediate: true });
+        }
+      } catch (_) {}
+
+      const winnerTeam = this.getTeamById(winnerTeamId);
+      return { updated: true, winnerName: winnerTeam ? winnerTeam.teamName : '승리 팀' };
+    }
+  };
+
+  // 경기별 로컬 아카이브 (다른 경기로 전환했다가 돌아와도 기록 유지)
+  const MatchArchive = {
+    loadAll() {
+      try {
+        const raw = localStorage.getItem(MATCH_ARCHIVE_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    },
+    saveMatch(matchId, snapshot) {
+      if (!matchId || !snapshot) return;
+      try {
+        const all = this.loadAll();
+        all[matchId] = snapshot;
+        localStorage.setItem(MATCH_ARCHIVE_KEY, JSON.stringify(all));
+      } catch (_) {}
+    },
+    getMatch(matchId) {
+      const all = this.loadAll();
+      return all[matchId] || null;
+    },
+    clearMatch(matchId) {
+      try {
+        const all = this.loadAll();
+        delete all[matchId];
+        localStorage.setItem(MATCH_ARCHIVE_KEY, JSON.stringify(all));
+      } catch (_) {}
+    }
+  };
+
   // 전역 상태
   const State = {
     sessionId: 'match_' + Date.now(),
-    team1Name: "1팀 (블루)",
-    team2Name: "2팀 (오렌지)",
+    activeMatchId: 'M_M1',
+    matchLabel: '남자부 8강 제1경기',
+    roundName: '남자부 8강',
+    isFinalMatch: false,
+    team1Id: null,
+    team2Id: null,
+    team1Name: '8강 1경기 A팀',
+    team2Name: '8강 1경기 B팀',
     team1Shots: 0,
     team2Shots: 0,
     isMatchEnded: false,
     timer: {
-      durationSeconds: 15 * 60,
-      remainingSeconds: 15 * 60,
+      period: 'first_half', // 'first_half' | 'halftime' | 'second_half'
+      durationSeconds: 450,
+      remainingSeconds: 450,
       isRunning: false,
       startedAt: null
     },
-    players: JSON.parse(JSON.stringify(INITIAL_PLAYERS)),
+    players: createDefaultPlayers('8강 1경기 A팀', '8강 1경기 B팀'),
 
     initSession(existing = null) {
       if (existing) {
         Object.assign(this, existing);
-        // 플레이어 필드 호환성 보정
+        if (!this.activeMatchId) this.activeMatchId = 'M_M1';
+        const slot = TournamentBridge.getSlotMeta(this.activeMatchId);
+        if (!this.matchLabel) this.matchLabel = slot.matchLabel;
+        if (!this.roundName) this.roundName = slot.roundName;
+        this.isFinalMatch = typeof existing.isFinalMatch === 'boolean' ? existing.isFinalMatch : slot.isFinal;
+
+        if (!this.timer) {
+          const rules = getPeriodRules(this.isFinalMatch);
+          this.timer = { period: 'first_half', durationSeconds: rules.first_half, remainingSeconds: rules.first_half, isRunning: false, startedAt: null };
+        }
+        if (!this.timer.period) {
+          this.timer.period = 'first_half';
+        }
+
+        if (!Array.isArray(this.players) || this.players.length === 0) {
+          this.players = createDefaultPlayers(this.team1Name, this.team2Name);
+        }
         this.players.forEach(p => {
           if (p.team === 'A') p.team = '1';
           if (p.team === 'B') p.team = '2';
           if (typeof p.redCards !== 'number') p.redCards = 0;
           if (typeof p.isBanned !== 'boolean') p.isBanned = false;
-          if (!p.studentNum) p.studentNum = '101' + String(p.number).padStart(2, '0');
+          if (!p.studentNum) p.studentNum = '-';
         });
         if (typeof this.team1Shots !== 'number') this.team1Shots = 0;
         if (typeof this.team2Shots !== 'number') this.team2Shots = 0;
@@ -85,10 +339,15 @@
     }
   };
 
-  // 스토리지 저장 & 실시간 동기화 브로드캐스트 (로컬 0ms + 크로스 디바이스 클라우드 연동)
   function buildStateData() {
     return {
       sessionId: State.sessionId,
+      activeMatchId: State.activeMatchId,
+      matchLabel: State.matchLabel,
+      roundName: State.roundName,
+      isFinalMatch: State.isFinalMatch,
+      team1Id: State.team1Id,
+      team2Id: State.team2Id,
       team1Name: State.team1Name,
       team2Name: State.team2Name,
       team1Shots: State.team1Shots,
@@ -104,14 +363,16 @@
     try {
       const data = buildStateData();
       localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-      // 과거 세션 호환
       localStorage.setItem('futsal_session_' + State.sessionId, JSON.stringify(data));
       localStorage.setItem('futsal_current_session_id', State.sessionId);
 
-      // ★ 3개 앱(운영판, 전광판, 분석원) 동일 기기 즉시 브로드캐스트
+      // 현재 경기 아카이브 갱신
+      MatchArchive.saveMatch(State.activeMatchId, data);
+
+      // 동일 기기 즉시 브로드캐스트
       SyncBus.post('MATCH_UPDATE', data);
 
-      // ★ 노트북 ⇄ 태블릿 ⇄ 전광판 크로스 디바이스 클라우드 실시간 동기화
+      // 크로스 디바이스 클라우드 실시간 동기화
       if (syncCloud && window.FutsalCloudSync) {
         window.FutsalCloudSync.push('match', data, { immediate });
       }
@@ -130,8 +391,121 @@
     return null;
   }
 
+  // 특정 남자부 토너먼트 경기(M_M1 ~ M_M7)로 즉시 전환
+  function selectTournamentMatch(matchId, forceFresh = false) {
+    // 1. 기존 진행 경기 타이머 일시정지 & 아카이브 보존
+    if (State.timer && State.timer.isRunning) {
+      TimerModule.pause(false);
+    }
+    MatchArchive.saveMatch(State.activeMatchId, buildStateData());
+
+    TournamentBridge.load();
+    const info = TournamentBridge.getMatchInfo(matchId);
+    const rules = getPeriodRules(info.isFinal);
+
+    // 2. 아카이브에 기존 기록이 있는지 확인 (팀 대진이 바뀌지 않았다면 그대로 복구)
+    const archived = !forceFresh ? MatchArchive.getMatch(matchId) : null;
+    const sameTeams = archived && (
+      (!info.isAssigned) ||
+      (archived.team1Id === info.teamAId && archived.team2Id === info.teamBId)
+    );
+
+    if (archived && sameTeams) {
+      State.initSession({
+        ...archived,
+        activeMatchId: info.matchId,
+        matchLabel: info.matchLabel,
+        roundName: info.roundName,
+        isFinalMatch: info.isFinal,
+        team1Id: info.teamAId,
+        team2Id: info.teamBId,
+        team1Name: info.isAssigned ? info.teamAName : (archived.team1Name || info.teamAName),
+        team2Name: info.isAssigned ? info.teamBName : (archived.team2Name || info.teamBName)
+      });
+    } else {
+      State.sessionId = `match_${info.matchId}_${Date.now()}`;
+      State.activeMatchId = info.matchId;
+      State.matchLabel = info.matchLabel;
+      State.roundName = info.roundName;
+      State.isFinalMatch = info.isFinal;
+      State.team1Id = info.teamAId;
+      State.team2Id = info.teamBId;
+      State.team1Name = info.teamAName;
+      State.team2Name = info.teamBName;
+      State.team1Shots = 0;
+      State.team2Shots = 0;
+      State.isMatchEnded = info.status === '확정';
+      State.timer = {
+        period: 'first_half',
+        durationSeconds: rules.first_half,
+        remainingSeconds: rules.first_half,
+        isRunning: false,
+        startedAt: null
+      };
+      State.players = buildPlayersFromTournamentTeams(info.teamA, info.teamB);
+    }
+
+    TimerModule.syncFromRemote();
+    OperatorManager.render();
+    renderMatchSelector();
+    saveState(true, true);
+  }
+
+  // 대진표 기반 남자부 8강~결승 경기 선택 바 렌더러
+  function renderMatchSelector() {
+    const grid = document.getElementById('tournamentMatchButtonsGrid');
+    const infoPill = document.getElementById('activeMatchInfoPill');
+    if (!grid) return;
+
+    TournamentBridge.load();
+
+    const activeInfo = TournamentBridge.getMatchInfo(State.activeMatchId);
+    if (infoPill) {
+      const ruleText = activeInfo.isFinal
+        ? '전후반 15:00 (총 30분) · 휴식 2:30'
+        : '전후반 7:30 (총 15분) · 휴식 1:00';
+      infoPill.textContent = `${activeInfo.matchLabel} · ${ruleText}`;
+      infoPill.classList.toggle('is-final', activeInfo.isFinal);
+    }
+
+    grid.innerHTML = TOURNAMENT_MATCH_SLOTS.map(slot => {
+      const info = TournamentBridge.getMatchInfo(slot.matchId);
+      const isSelected = State.activeMatchId === slot.matchId;
+      const isConfirmed = info.status === '확정';
+
+      let tagText = '대기';
+      if (isSelected) tagText = '운영 중';
+      else if (isConfirmed) tagText = `확정 ${info.scoreA}:${info.scoreB}`;
+      else if (info.isAssigned) tagText = '대진 완료';
+
+      const teamsDisplay = info.isAssigned
+        ? `${info.teamAName} vs ${info.teamBName}`
+        : `${info.teamAName} vs ${info.teamBName}`;
+
+      const timeChip = slot.isFinal ? '15:00×2 · 휴식2:30' : '7:30×2 · 휴식1:00';
+
+      return `
+        <button
+          type="button"
+          class="match-slot-btn ${isSelected ? 'active' : ''} ${slot.isFinal ? 'is-final' : ''} ${isConfirmed && !isSelected ? 'is-confirmed' : ''}"
+          data-select-match-id="${slot.matchId}"
+          title="${info.matchLabel}: ${teamsDisplay}"
+        >
+          <div class="match-slot-head">
+            <span class="match-slot-stage">${slot.isFinal ? '🏆 ' : ''}${slot.shortLabel}</span>
+            <span class="match-slot-tag">${tagText}</span>
+          </div>
+          <div class="match-slot-teams ${info.isAssigned ? '' : 'tbd'}">${teamsDisplay}</div>
+          <div class="match-slot-meta">
+            <span>${timeChip}</span>
+          </div>
+        </button>
+      `;
+    }).join('');
+  }
+
   // =========================================================================
-  // 15분 타이머 모듈
+  // 전·후반 및 하프타임 정밀 타이머 모듈
   // =========================================================================
   const TimerModule = {
     intervalId: null,
@@ -142,6 +516,7 @@
     pauseBtn: null,
     resetBtn: null,
     colonElem: null,
+    periodBadgeElem: null,
 
     init() {
       this.minutesElem = document.getElementById('timerMinutes');
@@ -151,6 +526,7 @@
       this.pauseBtn = document.getElementById('pauseTimerBtn');
       this.resetBtn = document.getElementById('resetTimerBtn');
       this.colonElem = document.querySelector('.time-colon');
+      this.periodBadgeElem = document.getElementById('timerPeriodBadge');
 
       this.bindEvents();
       this.sync();
@@ -158,31 +534,31 @@
 
     bindEvents() {
       this.startBtn.addEventListener('click', () => this.start());
-      this.pauseBtn.addEventListener('click', () => this.pause());
-      this.resetBtn.addEventListener('click', () => this.reset(15 * 60));
+      this.pauseBtn.addEventListener('click', () => this.pause(true));
+      this.resetBtn.addEventListener('click', () => {
+        const rules = getPeriodRules(State.isFinalMatch);
+        const targetSec = rules[State.timer.period || 'first_half'] || rules.first_half;
+        this.reset(targetSec);
+      });
 
-      document.getElementById('add1MinBtn').addEventListener('click', () => this.addTime(60));
-      document.getElementById('add5MinBtn').addEventListener('click', () => this.addTime(300));
-      document.getElementById('newMatchSessionBtn').addEventListener('click', async () => {
-        if (confirm("새로운 경기를 시작하시겠습니까?\n모든 기록과 상태가 초기화됩니다.")) {
-          this.pause();
-          State.sessionId = 'match_' + Date.now();
-          State.team1Name = "1팀 (블루)";
-          State.team2Name = "2팀 (오렌지)";
-          State.team1Shots = 0;
-          State.team2Shots = 0;
-          State.isMatchEnded = false;
-          State.timer = {
-            durationSeconds: 15 * 60,
-            remainingSeconds: 15 * 60,
-            isRunning: false,
-            startedAt: null
-          };
-          State.players = JSON.parse(JSON.stringify(INITIAL_PLAYERS));
+      // 전·후반 / 하프타임 휴식 전환 탭 클릭
+      document.getElementById('periodSelectorGroup')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-period]');
+        if (!btn) return;
+        const period = btn.getAttribute('data-period');
+        this.setPeriod(period, true);
+      });
 
-          const freshData = buildStateData();
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(freshData));
-          localStorage.setItem(POSSESSION_STORAGE_KEY, JSON.stringify({
+      document.getElementById('add30SecBtn')?.addEventListener('click', () => this.addTime(30));
+      document.getElementById('add1MinBtn')?.addEventListener('click', () => this.addTime(60));
+
+      document.getElementById('newMatchSessionBtn')?.addEventListener('click', async () => {
+        if (confirm(`[${State.matchLabel}] 기록과 점유율을 0으로 초기화하고 전반전부터 다시 시작하시겠습니까?`)) {
+          this.pause(false);
+          MatchArchive.clearMatch(State.activeMatchId);
+          selectTournamentMatch(State.activeMatchId, true);
+
+          const resetPoss = {
             team1Name: State.team1Name,
             team2Name: State.team2Name,
             team1Ms: 0,
@@ -192,29 +568,32 @@
             activeTeam: null,
             current1MinBucket: 1,
             updatedAt: new Date().toISOString()
-          }));
-
-          SyncBus.post('MATCH_UPDATE', freshData);
+          };
+          localStorage.setItem(POSSESSION_STORAGE_KEY, JSON.stringify(resetPoss));
+          SyncBus.post('POSSESSION_UPDATE', resetPoss);
           if (window.FutsalCloudSync) {
             await Promise.all([
-              window.FutsalCloudSync.pushNow('match', freshData),
-              window.FutsalCloudSync.pushNow('possession', {
-                team1Name: State.team1Name,
-                team2Name: State.team2Name,
-                team1Ms: 0,
-                team2Ms: 0,
-                pct1: 50,
-                pct2: 50,
-                activeTeam: null,
-                current1MinBucket: 1,
-                updatedAt: new Date().toISOString()
-              })
+              window.FutsalCloudSync.pushNow('match', buildStateData()),
+              window.FutsalCloudSync.pushNow('possession', resetPoss)
             ]);
           }
-          this.render();
-          OperatorManager.render();
+          renderPossessionBar();
         }
       });
+    },
+
+    setPeriod(period, shouldSave = true) {
+      const validPeriod = (period === 'halftime' || period === 'second_half') ? period : 'first_half';
+      const rules = getPeriodRules(State.isFinalMatch);
+      const sec = rules[validPeriod];
+
+      this.pause(false);
+      State.timer.period = validPeriod;
+      State.timer.durationSeconds = sec;
+      State.timer.remainingSeconds = sec;
+      State.timer.startedAt = null;
+      this.render();
+      if (shouldSave) saveState(true, true);
     },
 
     sync() {
@@ -255,9 +634,12 @@
 
     start(resume = false) {
       const timer = State.timer;
+      const rules = getPeriodRules(State.isFinalMatch);
+      const defaultSec = rules[timer.period || 'first_half'] || rules.first_half;
+
       if (timer.remainingSeconds <= 0) {
-        timer.remainingSeconds = 15 * 60;
-        timer.durationSeconds = 15 * 60;
+        timer.remainingSeconds = defaultSec;
+        timer.durationSeconds = defaultSec;
       }
       timer.isRunning = true;
       if (!resume) {
@@ -283,23 +665,25 @@
       saveState(true, true);
     },
 
-    pause() {
+    pause(shouldSave = true) {
       const timer = State.timer;
       timer.isRunning = false;
       clearInterval(this.intervalId);
-      this.startBtn.disabled = false;
-      this.pauseBtn.disabled = true;
+      if (this.startBtn) this.startBtn.disabled = false;
+      if (this.pauseBtn) this.pauseBtn.disabled = true;
       if (this.colonElem) this.colonElem.classList.add('paused');
-      saveState();
+      if (shouldSave) saveState(true, true);
     },
 
-    reset(sec = 15 * 60) {
-      this.pause();
-      State.timer.durationSeconds = sec;
-      State.timer.remainingSeconds = sec;
+    reset(sec) {
+      const rules = getPeriodRules(State.isFinalMatch);
+      const targetSec = typeof sec === 'number' ? sec : rules[State.timer.period || 'first_half'];
+      this.pause(false);
+      State.timer.durationSeconds = targetSec;
+      State.timer.remainingSeconds = targetSec;
       State.timer.startedAt = null;
       this.render();
-      saveState();
+      saveState(true, true);
     },
 
     addTime(extra) {
@@ -309,26 +693,65 @@
         State.timer.startedAt += extra * 1000;
       }
       this.render();
-      saveState();
+      saveState(true, true);
     },
 
     onEnd() {
-      this.pause();
+      this.pause(false);
       State.timer.remainingSeconds = 0;
       this.render();
-      alert("15분 정규 경기 시간이 종료되었습니다!");
-      saveState();
+      saveState(true, true);
+
+      const curPeriod = State.timer.period || 'first_half';
+      const rules = getPeriodRules(State.isFinalMatch);
+
+      if (curPeriod === 'first_half') {
+        const restStr = formatMMSS(rules.halftime);
+        if (confirm(`전반전이 종료되었습니다!\n하프타임 휴식(${restStr})으로 바로 전환하고 시작할까요?`)) {
+          this.setPeriod('halftime', false);
+          this.start();
+        } else {
+          this.setPeriod('halftime', true);
+        }
+      } else if (curPeriod === 'halftime') {
+        const halfStr = formatMMSS(rules.second_half);
+        alert(`하프타임 휴식이 종료되었습니다!\n후반전(${halfStr})으로 자동 전환됩니다. 준비되면 [시작]을 눌러주세요.`);
+        this.setPeriod('second_half', true);
+      } else {
+        alert(`[${State.matchLabel}] 후반전 정규 경기 시간이 종료되었습니다!\n우측 상단 [🏁 경기 종료 확정] 버튼으로 경기를 마무리해 주세요.`);
+      }
     },
 
     render() {
       const sec = Math.max(0, State.timer.remainingSeconds);
       const m = Math.floor(sec / 60);
       const s = sec % 60;
-      this.minutesElem.textContent = String(m).padStart(2, '0');
-      this.secondsElem.textContent = String(s).padStart(2, '0');
+      if (this.minutesElem) this.minutesElem.textContent = String(m).padStart(2, '0');
+      if (this.secondsElem) this.secondsElem.textContent = String(s).padStart(2, '0');
 
       const pct = State.timer.durationSeconds > 0 ? (sec / State.timer.durationSeconds) * 100 : 0;
-      this.progressBar.style.width = `${pct}%`;
+      if (this.progressBar) this.progressBar.style.width = `${pct}%`;
+
+      // 전후반/휴식 탭 시간 표기 및 활성 상태 업데이트
+      const rules = getPeriodRules(State.isFinalMatch);
+      const durFirst = document.getElementById('periodDurFirst');
+      const durHalf = document.getElementById('periodDurHalf');
+      const durSecond = document.getElementById('periodDurSecond');
+      if (durFirst) durFirst.textContent = formatMMSS(rules.first_half);
+      if (durHalf) durHalf.textContent = formatMMSS(rules.halftime);
+      if (durSecond) durSecond.textContent = formatMMSS(rules.second_half);
+
+      const curPeriod = State.timer.period || 'first_half';
+      document.querySelectorAll('#periodSelectorGroup .period-tab-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.getAttribute('data-period') === curPeriod);
+      });
+
+      if (this.periodBadgeElem) {
+        const roundTag = State.isFinalMatch ? '결승전' : '8강·4강';
+        const periodKo = getPeriodLabelKo(curPeriod);
+        this.periodBadgeElem.textContent = `${periodKo} · ${formatMMSS(rules[curPeriod])} (${roundTag})`;
+        this.periodBadgeElem.classList.toggle('is-rest', curPeriod === 'halftime');
+      }
     }
   };
 
@@ -344,6 +767,16 @@
     },
 
     bindInputs() {
+      // 남자부 토너먼트 경기 선택 버튼 이벤트 위임
+      document.getElementById('tournamentMatchButtonsGrid')?.addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-select-match-id]');
+        if (!btn) return;
+        const targetId = btn.getAttribute('data-select-match-id');
+        if (targetId && targetId !== State.activeMatchId) {
+          selectTournamentMatch(targetId);
+        }
+      });
+
       // 1팀 / 2팀 이름 실시간 편집
       document.getElementById('team1NameInput').addEventListener('input', (e) => {
         State.team1Name = e.target.value.trim() || '1팀';
@@ -359,13 +792,13 @@
 
       // 선수 추가 모달
       document.getElementById('addPlayer1Btn').addEventListener('click', () => {
-        document.getElementById('newPlayerTeamSelect').value = "1";
+        document.getElementById('newPlayerTeamSelect').value = '1';
         document.getElementById('addPlayerModalTitle').textContent = `${State.team1Name} 선수 추가`;
         document.getElementById('addPlayerModal').classList.remove('hidden');
       });
 
       document.getElementById('addPlayer2Btn').addEventListener('click', () => {
-        document.getElementById('newPlayerTeamSelect').value = "2";
+        document.getElementById('newPlayerTeamSelect').value = '2';
         document.getElementById('addPlayerModalTitle').textContent = `${State.team2Name} 선수 추가`;
         document.getElementById('addPlayerModal').classList.remove('hidden');
       });
@@ -401,7 +834,6 @@
           player.assists = Math.max(0, (player.assists || 0) + delta);
         } else if (action === 'fouls') {
           player.fouls = Math.max(0, (player.fouls || 0) + delta);
-          // ★ 파울 5개 누적 시 자동으로 퇴장(레드카드 1개) 및 출전 불가 자동 전환
           if (player.fouls >= 5) {
             player.redCards = 1;
             player.isBanned = true;
@@ -413,7 +845,7 @@
           player.isBanned = !player.isBanned;
         }
 
-        saveState();
+        saveState(true, true);
         this.render();
       };
 
@@ -424,44 +856,68 @@
     bindShots() {
       document.getElementById('team1ShotPlus').addEventListener('click', () => {
         State.team1Shots = (State.team1Shots || 0) + 1;
-        saveState();
+        saveState(true, true);
         this.render();
       });
       document.getElementById('team1ShotMinus').addEventListener('click', () => {
         State.team1Shots = Math.max(0, (State.team1Shots || 0) - 1);
-        saveState();
+        saveState(true, true);
         this.render();
       });
 
       document.getElementById('team2ShotPlus').addEventListener('click', () => {
         State.team2Shots = (State.team2Shots || 0) + 1;
-        saveState();
+        saveState(true, true);
         this.render();
       });
       document.getElementById('team2ShotMinus').addEventListener('click', () => {
         State.team2Shots = Math.max(0, (State.team2Shots || 0) - 1);
-        saveState();
+        saveState(true, true);
         this.render();
       });
     },
 
     bindEndMatch() {
       const endBtn = document.getElementById('endMatchBtn');
-      const badge = document.getElementById('gameStatusBadge');
 
       endBtn.addEventListener('click', () => {
         if (!State.isMatchEnded) {
-          if (confirm("경기를 정식 종료하시겠습니까?\n학생 전광판 화면에 최종 결과(스코어, 점유율, 슈팅, 득점자)가 즉시 띄워집니다.")) {
+          let score1 = 0, score2 = 0;
+          State.players.forEach(p => {
+            if (p.team === '1') score1 += (p.goals || 0);
+            else score2 += (p.goals || 0);
+          });
+
+          if (confirm(`[${State.matchLabel}] (${State.team1Name} ${score1} : ${score2} ${State.team2Name})\n경기를 정식 종료하시겠습니까?\n학생 전광판에 최종 결과가 표시되며, 대진표에도 결과가 자동 반영됩니다.`)) {
             State.isMatchEnded = true;
-            TimerModule.pause();
-            saveState();
+            TimerModule.pause(false);
+
+            // 대진표 자동 확정 연동
+            let bracketMsg = '';
+            const info = TournamentBridge.getMatchInfo(State.activeMatchId);
+            if (info.isAssigned && info.status !== '확정') {
+              let tieWinnerId = null;
+              if (score1 === score2) {
+                const pickA = confirm(
+                  `현재 점수가 ${score1} : ${score2} 동점입니다.\n대진표 다음 라운드 진출팀(승부차기 승리)으로 [${State.team1Name}] 팀을 확정할까요?\n(취소를 누르면 [${State.team2Name}] 팀이 진출합니다.)`
+                );
+                tieWinnerId = pickA ? info.teamAId : info.teamBId;
+              }
+              const res = TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
+              if (res && res.updated) {
+                bracketMsg = `\n\n🏆 대진표 자동 반영 완료: [${res.winnerName}] 다음 라운드 진출!`;
+              }
+            }
+
+            saveState(true, true);
             this.render();
-            alert("경기가 종료되었습니다. 학생 전광판에서 최종 결과를 확인하실 수 있습니다.");
+            renderMatchSelector();
+            alert(`경기가 종료되었습니다. 학생 전광판에서 최종 결과를 확인하실 수 있습니다.${bracketMsg}`);
           }
         } else {
-          if (confirm("경기 종료 상태를 해제하고 다시 경기 진행 모드로 전환하시겠습니까?")) {
+          if (confirm('경기 종료 상태를 해제하고 다시 경기 진행 모드로 전환하시겠습니까?')) {
             State.isMatchEnded = false;
-            saveState();
+            saveState(true, true);
             this.render();
           }
         }
@@ -470,12 +926,12 @@
 
     addNewPlayer() {
       const name = document.getElementById('newPlayerName').value.trim();
-      const studentNum = document.getElementById('newPlayerStudentNum').value.trim() || '10100';
+      const studentNum = document.getElementById('newPlayerStudentNum').value.trim() || '-';
       const num = parseInt(document.getElementById('newPlayerNumber').value, 10);
       const team = document.getElementById('newPlayerTeamSelect').value;
 
       if (!name || isNaN(num)) {
-        alert("선수 이름과 등번호를 올바르게 입력해 주세요.");
+        alert('선수 이름과 등번호를 올바르게 입력해 주세요.');
         return;
       }
 
@@ -497,7 +953,7 @@
       document.getElementById('newPlayerStudentNum').value = '';
       document.getElementById('newPlayerNumber').value = '';
 
-      saveState();
+      saveState(true, true);
       this.render();
     },
 
@@ -509,13 +965,12 @@
 
       return `
         <div class="player-card ${isBanned ? 'banned-card' : ''}">
-          <!-- 1단: 선수 식별 및 출전 제어 -->
           <div class="player-card-top-row">
             <div class="player-identity">
               <span class="player-num">#${p.number}</span>
               <div class="player-name-wrap">
                 <span class="player-name-text">${p.name}</span>
-                <span class="player-snum-text">(${p.studentNum})</span>
+                <span class="player-snum-text">(${p.studentNum || '-'})</span>
                 ${statusBadge}
               </div>
             </div>
@@ -524,9 +979,7 @@
             </button>
           </div>
 
-          <!-- 2단: 4대 스탯 (득점, 도움, 파울, 퇴장) 4열 균등 그리드 (박스 100% 핏) -->
           <div class="player-actions-row">
-            <!-- 득점 -->
             <div class="stat-unit" title="득점 기록">
               <span class="stat-label-icon">⚽ 득점</span>
               <span class="stat-num-val pop">${p.goals}</span>
@@ -536,7 +989,6 @@
               </div>
             </div>
 
-            <!-- 도움 -->
             <div class="stat-unit" title="도움(어시스트) 기록">
               <span class="stat-label-icon">👟 도움</span>
               <span class="stat-num-val">${p.assists}</span>
@@ -546,7 +998,6 @@
               </div>
             </div>
 
-            <!-- 파울 (5개 누적 시 자동 퇴장 및 출전금지) -->
             <div class="stat-unit ${p.fouls >= 5 ? 'foul-warning' : ''}" title="파울 (5회 누적 시 퇴장 및 출전불가)">
               <span class="stat-label-icon foul-label">🟨 파울</span>
               <span class="stat-num-val ${p.fouls >= 5 ? 'red-text' : ''}">${p.fouls}/5</span>
@@ -556,7 +1007,6 @@
               </div>
             </div>
 
-            <!-- 퇴장 -->
             <div class="stat-unit ${p.redCards > 0 ? 'red-warning' : ''}" title="퇴장 (레드카드)">
               <span class="stat-label-icon red-label">🟥 퇴장</span>
               <span class="stat-num-val red-text">${p.redCards}</span>
@@ -571,26 +1021,23 @@
     },
 
     render() {
-      // 1. 헤더 및 경기 상태 동기화
       const badge = document.getElementById('gameStatusBadge');
       const endBtn = document.getElementById('endMatchBtn');
       if (State.isMatchEnded) {
-        badge.textContent = "🏁 경기 종료됨";
+        badge.textContent = `🏁 ${State.matchLabel} 종료됨`;
         badge.classList.add('ended');
-        endBtn.textContent = "재경기 / 진행 모드로 복귀";
+        endBtn.textContent = '재경기 / 진행 모드로 복귀';
       } else {
-        badge.textContent = "⚽ 경기 진행 중";
+        badge.textContent = `⚽ ${State.matchLabel} · ${getPeriodLabelKo(State.timer.period)}`;
         badge.classList.remove('ended');
-        endBtn.textContent = "🏁 경기 종료 확정";
+        endBtn.textContent = '🏁 경기 종료 확정';
       }
 
-      // 2. 팀 정보
       document.getElementById('team1NameInput').value = State.team1Name;
       document.getElementById('team2NameInput').value = State.team2Name;
       document.getElementById('team1TitleDisplay').textContent = State.team1Name;
       document.getElementById('team2TitleDisplay').textContent = State.team2Name;
 
-      // 3. 점수, 파울, 퇴장 합산
       let score1 = 0, fouls1 = 0, red1 = 0;
       let score2 = 0, fouls2 = 0, red2 = 0;
 
@@ -616,7 +1063,6 @@
       document.getElementById('team1ShotsDisplay').textContent = State.team1Shots || 0;
       document.getElementById('team2ShotsDisplay').textContent = State.team2Shots || 0;
 
-      // 4. 선수 명단 렌더링
       const team1Players = State.players.filter(p => p.team === '1');
       const team2Players = State.players.filter(p => p.team === '2');
 
@@ -626,12 +1072,11 @@
       document.getElementById('team1PlayersList').innerHTML = team1Players.map(p => this.createPlayerRowHtml(p)).join('');
       document.getElementById('team2PlayersList').innerHTML = team2Players.map(p => this.createPlayerRowHtml(p)).join('');
 
-      // 5. 볼 점유율 분석원 실시간 바 동기화
       renderPossessionBar();
     }
   };
 
-  // 운영판 실시간 볼 점유율 1분 주기 렌더러
+  // 운영판 실시간 볼 점유율 렌더러
   function renderPossessionBar() {
     const raw = localStorage.getItem(POSSESSION_STORAGE_KEY);
     const t1Elem = document.getElementById('matchPossTeam1Val');
@@ -649,7 +1094,7 @@
           pct1 = Math.round(((poss.team1Ms || 0) / sum) * 100);
           pct2 = 100 - pct1;
         }
-      } catch (e) {}
+      } catch (_) {}
     }
     t1Elem.textContent = `${State.team1Name} ${pct1}%`;
     t2Elem.textContent = `${pct2}% ${State.team2Name}`;
@@ -659,38 +1104,58 @@
 
   // 초기 로드
   document.addEventListener('DOMContentLoaded', () => {
+    TournamentBridge.load();
     const existing = loadState();
     State.initSession(existing);
 
     TimerModule.init();
     OperatorManager.init();
+    renderMatchSelector();
     renderPossessionBar();
 
-    // 1. 브로드캐스트 버스로 점유율 분석원 데이터 즉시 수신 (0ms 지연)
+    // URL 파라미터 (?matchId=M_M1 등)가 지정된 경우 해당 경기로 바로 전환
+    const urlParams = new URLSearchParams(window.location.search);
+    const requestedMatchId = urlParams.get('matchId');
+    if (requestedMatchId && TOURNAMENT_MATCH_SLOTS.some(s => s.matchId === requestedMatchId)) {
+      selectTournamentMatch(requestedMatchId);
+    } else if (!existing) {
+      // 최초 접속 시 현재 대진표 정보로 M_M1 초기화
+      selectTournamentMatch('M_M1');
+    }
+
+    // 1. 동일 기기 브로드캐스트 수신
     SyncBus.listen((msg) => {
+      if (!msg) return;
       if (msg.type === 'POSSESSION_UPDATE') {
         renderPossessionBar();
+      } else if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'MATCH_CONFIRMED_EVENT') {
+        TournamentBridge.load();
+        renderMatchSelector();
       }
     });
 
-    // 2. 타 창(전광판, 분석원)에서의 변경 실시간 리스너
+    // 2. 타 창 스토리지 변경 리스너
     window.addEventListener('storage', (e) => {
       if (e.key === STORAGE_KEY) {
         const updated = loadState();
         if (updated) {
           State.initSession(updated);
           OperatorManager.render();
-          TimerModule.render();
+          TimerModule.syncFromRemote();
+          renderMatchSelector();
         }
       } else if (e.key === POSSESSION_STORAGE_KEY) {
         renderPossessionBar();
+      } else if (e.key === TOURNAMENT_STORAGE_KEY) {
+        TournamentBridge.load();
+        renderMatchSelector();
       }
     });
 
-    // 3. 200ms 고속 인터벌로 점유율 실시간 스트리밍 반영
+    // 3. 200ms 인터벌 점유율 갱신
     setInterval(renderPossessionBar, 200);
 
-    // 4. 크로스 디바이스 클라우드 실시간 동기화 (노트북 ⇄ 태블릿 ⇄ 전광판)
+    // 4. 크로스 디바이스 클라우드 실시간 동기화
     if (window.FutsalCloudSync) {
       window.FutsalCloudSync.init({
         role: 'match',
@@ -699,9 +1164,14 @@
           State.initSession(remoteMatch);
           OperatorManager.render();
           TimerModule.syncFromRemote();
+          renderMatchSelector();
         },
         onPossessionUpdate() {
           renderPossessionBar();
+        },
+        onTournamentUpdate() {
+          TournamentBridge.load();
+          renderMatchSelector();
         }
       });
     }

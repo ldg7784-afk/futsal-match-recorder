@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -7,14 +8,17 @@
   <meta name="description" content="1920x1080 전광판 최적화 프리미어리그 및 EA SPORTS FC 스타일 전문 스포츠 중계 전광판">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700;800&family=Teko:wght@600;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700;800&family=Teko:wght@600;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="scoreboard.css">
 </head>
+
 <body>
   <!-- 1920x1080 고정 비율 자동 스케일링 래퍼 -->
   <div class="viewport-scaler" id="viewportScaler">
     <div class="broadcasting-canvas">
-      
+
       <!-- 최상단 리그 브로드캐스트 리본 바 -->
       <header class="top-broadcast-ribbon">
         <div class="ribbon-left">
@@ -25,7 +29,7 @@
           <span class="broadcast-channel-tag">OFFICIAL MATCH LIVE</span>
         </div>
         <div class="ribbon-center">
-          <span class="stadium-tag">📍 중앙 실내 풋살 스타디움 | MAIN ARENA</span>
+          <span class="stadium-tag" id="sbMatchStageTag">🏆 남자부 8강 제1경기 | 전후반 07:30</span>
         </div>
         <div class="ribbon-right">
           <span class="time-now" id="ribbonCurrentTime">00:00:00</span>
@@ -58,17 +62,17 @@
             <span class="status-indicator"></span>
             <span id="sbClockStatusText">1ST HALF</span>
           </div>
-          
+
           <div class="digital-scores-board">
             <div class="score-digit-wrap">
               <span class="score-num team-1-score-num" id="sbScore1">0</span>
             </div>
-            
+
             <div class="jumbo-timer-container">
               <div class="timer-clock-box">
-                <span class="match-clock" id="sbClock">15:00</span>
+                <span class="match-clock" id="sbClock">07:30</span>
               </div>
-              <span class="vs-badge-text">MATCH TIME</span>
+              <span class="vs-badge-text" id="sbClockSubLabel">1ST HALF</span>
             </div>
 
             <div class="score-digit-wrap">
@@ -105,7 +109,7 @@
 
       <!-- 메인 3열 스테이지: [좌측 1팀 선수명단 & 스탯] - [중앙 피치 & 실시간 스탯센터] - [우측 2팀 선수명단 & 스탯] -->
       <main class="broadcast-center-stage">
-        
+
         <!-- 좌측: 1팀 선수단 프로필 & 득점/도움 카드 (5인 라인업) -->
         <aside class="team-column-panel team-1-panel">
           <div class="column-panel-header">
@@ -144,7 +148,7 @@
           <div class="stadium-futsal-pitch">
             <div class="pitch-grass-texture"></div>
             <div class="pitch-spotlights"></div>
-            
+
             <!-- 코트 라인 -->
             <div class="court-line court-border"></div>
             <div class="court-line court-halfway"></div>
@@ -312,10 +316,10 @@
       <div class="goal-alert-overlay hidden" id="goalAlertOverlay">
         <div class="goal-burst-backdrop"></div>
         <div class="goal-burst-particles" id="goalParticles"></div>
-        
+
         <div class="goal-banner-card">
           <div class="goal-top-flare"></div>
-          
+
           <div class="goal-super-title">
             <span class="goal-word">G O A L !</span>
           </div>
@@ -346,7 +350,7 @@
            ========================================================================= -->
       <div class="match-ended-fullscreen-overlay hidden" id="matchEndedModal">
         <div class="ended-backdrop-fx"></div>
-        
+
         <div class="ended-showcase-container">
           <!-- 풀타임 메인 헤더 -->
           <div class="ended-top-header">
@@ -354,7 +358,7 @@
               <span class="ended-gold-dot"></span>
               <span>MATCH FINISHED • FULL TIME</span>
             </div>
-            <h2 class="ended-tournament-title">학교폭력예방 풋살대회 경기 최종 결과</h2>
+            <h2 class="ended-tournament-title" id="modalTournamentMatchTitle">학교폭력예방 풋살대회 경기 최종 결과</h2>
           </div>
 
           <!-- 최종 스코어 쇼케이스 -->
@@ -366,7 +370,7 @@
                 <h3 class="ended-team-title" id="modalTeam1Name">1팀 (블루)</h3>
               </div>
               <div class="ended-big-score" id="modalTeam1Score">0</div>
-              
+
               <!-- 득점자 명단 (학번 + 이름 + 골 수) -->
               <div class="ended-scorers-roster">
                 <div class="roster-head">⚽ 득점자 명단</div>
@@ -404,7 +408,7 @@
 
           <!-- 하단 2단 레이아웃: [공식 통계 요약 테이블] + [🌟 경기 MVP 하이라이트 카드] -->
           <div class="ended-stats-and-mvp-grid">
-            
+
             <!-- 경기 통계 비교 테이블 (점유율 -> 슈팅 -> 파울 순서 요구사항 충족) -->
             <div class="ended-stats-summary-card">
               <div class="summary-card-title">📊 경기 종합 통계 요약</div>
@@ -448,7 +452,7 @@
                 <span class="trophy-icon">🏆</span>
                 <span class="mvp-label">PLAYER OF THE MATCH</span>
               </div>
-              
+
               <div class="mvp-player-showcase">
                 <div class="mvp-avatar-circle">
                   <div class="mvp-jersey-num" id="mvpJerseyNum">#7</div>
@@ -463,7 +467,8 @@
               <div class="mvp-stat-achievements" id="mvpStatPills">
                 <div class="mvp-pill"><span class="pill-ico">⚽</span> <span id="mvpGoalsText">2 득점</span></div>
                 <div class="mvp-pill"><span class="pill-ico">👟</span> <span id="mvpAssistsText">1 도움</span></div>
-                <div class="mvp-pill pill-rating"><span class="pill-ico">⭐</span> <span id="mvpRatingText">MVP RATING 9.8</span></div>
+                <div class="mvp-pill pill-rating"><span class="pill-ico">⭐</span> <span id="mvpRatingText">MVP RATING
+                    9.8</span></div>
               </div>
             </div>
           </div>
@@ -478,7 +483,8 @@
     </div>
   </div>
 
-  <script src="futsal-sync.js?v=1"></script>
-  <script src="scoreboard.js?v=2"></script>
+  <script src="futsal-sync.js?v=2"></script>
+  <script src="scoreboard.js?v=3"></script>
 </body>
+
 </html>

@@ -78,6 +78,206 @@
       font-size: 11px;
       line-height: 1;
     }
+
+    /* 남자부 토너먼트 경기 선택 바 (8강 ~ 결승) */
+    .match-selector-bar {
+      padding: 0.9rem 1.15rem;
+      margin-bottom: 1rem;
+      display: flex;
+      flex-direction: column;
+      gap: 0.7rem;
+    }
+    .match-selector-top {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+    }
+    .match-selector-title-wrap {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      flex-wrap: wrap;
+    }
+    .match-selector-heading {
+      font-size: 13px;
+      font-weight: 800;
+      color: #0f172a;
+      letter-spacing: -0.01em;
+    }
+    .active-match-info-pill {
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 3px 10px;
+      border-radius: 999px;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border: 1px solid #bfdbfe;
+    }
+    .active-match-info-pill.is-final {
+      background: #fef2f2;
+      color: #b91c1c;
+      border-color: #fecaca;
+    }
+    .match-selector-grid {
+      display: grid;
+      grid-template-columns: repeat(7, minmax(0, 1fr));
+      gap: 0.45rem;
+    }
+    @media (max-width: 1180px) {
+      .match-selector-grid {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+      }
+    }
+    @media (max-width: 680px) {
+      .match-selector-grid {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+      }
+    }
+    .match-slot-btn {
+      text-align: left;
+      background: #ffffff;
+      border: 1.5px solid #e2e8f0;
+      border-radius: 10px;
+      padding: 0.52rem 0.62rem;
+      cursor: pointer;
+      display: flex;
+      flex-direction: column;
+      gap: 0.28rem;
+      transition: all 0.15s ease;
+      font-family: inherit;
+    }
+    .match-slot-btn:hover {
+      border-color: #3b82f6;
+      background: #f8fafc;
+      transform: translateY(-1px);
+    }
+    .match-slot-btn.active {
+      border-color: #2563eb;
+      background: #eff6ff;
+      box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
+    }
+    .match-slot-btn.is-final {
+      border-color: #fed7aa;
+      background: #fffbeb;
+    }
+    .match-slot-btn.is-final.active {
+      border-color: #dc2626;
+      background: #fef2f2;
+      box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
+    }
+    .match-slot-btn.is-confirmed {
+      background: #f0fdf4;
+      border-color: #bbf7d0;
+    }
+    .match-slot-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 4px;
+    }
+    .match-slot-stage {
+      font-size: 11.5px;
+      font-weight: 800;
+      color: #1e293b;
+      white-space: nowrap;
+    }
+    .match-slot-btn.is-final .match-slot-stage {
+      color: #b91c1c;
+    }
+    .match-slot-tag {
+      font-size: 9.5px;
+      font-weight: 700;
+      padding: 1px 5px;
+      border-radius: 4px;
+      background: #f1f5f9;
+      color: #475569;
+      white-space: nowrap;
+    }
+    .match-slot-btn.active .match-slot-tag {
+      background: #2563eb;
+      color: #ffffff;
+    }
+    .match-slot-btn.is-final.active .match-slot-tag {
+      background: #dc2626;
+      color: #ffffff;
+    }
+    .match-slot-btn.is-confirmed .match-slot-tag {
+      background: #16a34a;
+      color: #ffffff;
+    }
+    .match-slot-teams {
+      font-size: 11px;
+      font-weight: 600;
+      color: #334155;
+      line-height: 1.3;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+    .match-slot-teams.tbd {
+      color: #94a3b8;
+      font-weight: 500;
+    }
+    .match-slot-meta {
+      font-size: 10px;
+      color: #64748b;
+      display: flex;
+      justify-content: space-between;
+    }
+
+    /* 전·후반 / 하프타임 휴식 선택 탭 */
+    .period-switcher {
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      background: #f1f5f9;
+      padding: 4px;
+      border-radius: 10px;
+      border: 1px solid #e2e8f0;
+      margin-bottom: 0.45rem;
+    }
+    .period-tab-btn {
+      border: none;
+      background: transparent;
+      color: #475569;
+      font-family: inherit;
+      font-size: 11.5px;
+      font-weight: 700;
+      padding: 5px 10px;
+      border-radius: 7px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+      display: inline-flex;
+      align-items: center;
+      gap: 4px;
+      white-space: nowrap;
+    }
+    .period-tab-btn:hover {
+      background: rgba(255, 255, 255, 0.7);
+      color: #0f172a;
+    }
+    .period-tab-btn.active {
+      background: #1e3a8a;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
+    }
+    .period-tab-btn.rest-tab.active {
+      background: #d97706;
+      color: #ffffff;
+      box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
+    }
+    .period-tab-btn .p-dur {
+      font-family: 'JetBrains Mono', monospace;
+      font-size: 10.5px;
+      opacity: 0.88;
+    }
+    .timer-badge.is-rest {
+      background: #fef3c7 !important;
+      color: #92400e !important;
+      border-color: #fcd34d !important;
+    }
   </style>
 </head>
 <body>
@@ -105,6 +305,22 @@
       </div>
     </header>
 
+    <!-- 1-B. 남자부 토너먼트 경기 선택 바 (8강 4경기 · 4강 2경기 · 결승 1경기) -->
+    <section class="match-selector-bar glass-card" id="tournamentMatchSelectorSection">
+      <div class="match-selector-top">
+        <div class="match-selector-title-wrap">
+          <span class="match-selector-heading">🏆 남자부 경기 선택 (대진표 연동)</span>
+          <span id="activeMatchInfoPill" class="active-match-info-pill">남자부 8강 제1경기 · 전후반 7:30 / 휴식 1:00</span>
+        </div>
+        <div style="display:flex; gap:0.4rem; align-items:center;">
+          <a href="tournament.html" target="_blank" class="btn-chip" style="text-decoration:none; font-weight:600;">
+            📋 대진표 열기 ↗
+          </a>
+        </div>
+      </div>
+      <div class="match-selector-grid" id="tournamentMatchButtonsGrid"></div>
+    </section>
+
     <!-- 2. 상단 중앙 타이머 및 스코어보드 -->
     <section class="top-center-scoreboard glass-card">
       <!-- 1팀 요약 -->
@@ -123,15 +339,28 @@
         </div>
       </div>
 
-      <!-- 중앙 15분 정밀 타이머 -->
+      <!-- 중앙 전·후반 / 하프타임 정밀 타이머 -->
       <div class="center-timer-wrap">
+        <!-- 전·후반 / 휴식 단계 전환 탭 -->
+        <div class="period-switcher" id="periodSelectorGroup" role="group" aria-label="전후반 및 휴식 선택">
+          <button type="button" class="period-tab-btn active" data-period="first_half" id="periodBtnFirst">
+            전반 <span class="p-dur" id="periodDurFirst">07:30</span>
+          </button>
+          <button type="button" class="period-tab-btn rest-tab" data-period="halftime" id="periodBtnHalf">
+            휴식 <span class="p-dur" id="periodDurHalf">01:00</span>
+          </button>
+          <button type="button" class="period-tab-btn" data-period="second_half" id="periodBtnSecond">
+            후반 <span class="p-dur" id="periodDurSecond">07:30</span>
+          </button>
+        </div>
+
         <div class="timer-display-box">
           <div class="time-readout">
-            <span id="timerMinutes" class="time-digit">15</span>
+            <span id="timerMinutes" class="time-digit">07</span>
             <span class="time-colon">:</span>
-            <span id="timerSeconds" class="time-digit">00</span>
+            <span id="timerSeconds" class="time-digit">30</span>
           </div>
-          <span class="timer-badge" id="timerPeriodBadge">15:00 정규 경기</span>
+          <span class="timer-badge" id="timerPeriodBadge">전반전 · 07:30 (8강/4강)</span>
         </div>
 
         <div class="timer-progress-wrap">
@@ -139,11 +368,11 @@
         </div>
 
         <div class="timer-control-buttons">
-          <button id="startTimerBtn" class="btn-timer btn-start" title="경기 시작">
+          <button id="startTimerBtn" class="btn-timer btn-start" title="타이머 시작">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="currentColor">
               <polygon points="5 3 19 12 5 21 5 3"></polygon>
             </svg>
-            <span>경기 시작</span>
+            <span>시작</span>
           </button>
 
           <button id="pauseTimerBtn" class="btn-timer btn-pause" disabled title="일시 정지">
@@ -154,19 +383,19 @@
             <span>일시정지</span>
           </button>
 
-          <button id="resetTimerBtn" class="btn-timer btn-reset" title="15분 초기화">
+          <button id="resetTimerBtn" class="btn-timer btn-reset" title="현재 구간 시간 초기화">
             <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"></path>
               <path d="M3 3v5h5"></path>
             </svg>
-            <span>리셋</span>
+            <span>구간 리셋</span>
           </button>
         </div>
 
         <div class="timer-extra-chips">
+          <button type="button" class="btn-chip" id="add30SecBtn">+30초</button>
           <button type="button" class="btn-chip" id="add1MinBtn">+1분</button>
-          <button type="button" class="btn-chip" id="add5MinBtn">+5분</button>
-          <button type="button" class="btn-chip" id="newMatchSessionBtn">새 경기 시작</button>
+          <button type="button" class="btn-chip" id="newMatchSessionBtn">현재 경기 초기화</button>
         </div>
       </div>
 
@@ -281,7 +510,7 @@
     </div>
   </div>
 
-  <script src="futsal-sync.js?v=1"></script>
-  <script src="app.js?v=2"></script>
+  <script src="futsal-sync.js?v=2"></script>
+  <script src="app.js?v=3"></script>
 </body>
 </html>

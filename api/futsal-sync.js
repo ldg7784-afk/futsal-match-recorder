@@ -8,19 +8,22 @@ const NTFY_TOPIC = 'cdhs_futsal_live_sync_2026';
 
 const BLOB_PATHS = {
   match: 'futsal_match_sync.json',
-  possession: 'futsal_possession_sync.json'
+  possession: 'futsal_possession_sync.json',
+  tournament: 'futsal_tournament_sync.json'
 };
 
 // Warm-instance cache of discovered blob URLs (fixed pathnames never change URL)
 const cachedBlobUrls = {
   match: null,
-  possession: null
+  possession: null,
+  tournament: null
 };
 
 // Local fallback cache when BLOB_READ_WRITE_TOKEN is absent (e.g. local dev)
 const memoryFallback = {
   match: null,
-  possession: null
+  possession: null,
+  tournament: null
 };
 
 function requestHttps(url, options = {}, postData = null, timeoutMs = 4000) {
@@ -206,19 +209,21 @@ module.exports = async function handler(req, res) {
 
   const token = process.env.BLOB_READ_WRITE_TOKEN;
 
-  // GET: Fetch latest match + possession state
+  // GET: Fetch latest match + possession + tournament state
   if (req.method === 'GET') {
     const nowMs = Date.now();
-    const [rawMatch, rawPoss] = await Promise.all([
+    const [rawMatch, rawPoss, rawTournament] = await Promise.all([
       readBlobByKey('match', token),
-      readBlobByKey('possession', token)
+      readBlobByKey('possession', token),
+      readBlobByKey('tournament', token)
     ]);
 
     return res.status(200).json({
       success: true,
       serverNow: nowMs,
       match: projectLiveMatch(rawMatch, nowMs),
-      possession: projectLivePossession(rawPoss, nowMs)
+      possession: projectLivePossession(rawPoss, nowMs),
+      tournament: rawTournament || null
     });
   }
 

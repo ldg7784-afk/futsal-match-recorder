@@ -254,12 +254,16 @@
   ];
 
   const DEFAULT_MATCH = {
+    activeMatchId: 'M_M1',
+    matchLabel: '남자부 8강 제1경기',
+    roundName: '남자부 8강',
+    isFinalMatch: false,
     team1Name: "1팀 (블루)",
     team2Name: "2팀 (오렌지)",
     team1Shots: 0,
     team2Shots: 0,
     isMatchEnded: false,
-    timer: { durationSeconds: 900, remainingSeconds: 900, isRunning: false },
+    timer: { period: 'first_half', durationSeconds: 450, remainingSeconds: 450, isRunning: false },
     players: INITIAL_PLAYERS
   };
 
@@ -323,8 +327,15 @@
     document.getElementById('sbTeam1QuickScorers').textContent = t1Quick;
     document.getElementById('sbTeam2QuickScorers').textContent = t2Quick;
 
-    // 4. 타이머 및 경기 상태 (크로스 디바이스 실시간 초 단위 카운트다운 지원)
-    let rem = match.timer?.remainingSeconds ?? 900;
+    // 4. 타이머 및 경기 상태 (전반 / 하프타임 휴식 / 후반 + 크로스 디바이스 실시간 카운트다운)
+    const stageEl = document.getElementById('sbMatchStageTag');
+    if (stageEl) {
+      const mLabel = match.matchLabel || '남자부 토너먼트';
+      const formatTag = match.isFinalMatch ? '결승 전·후반 15:00 (휴식 2:30)' : '전·후반 07:30 (휴식 1:00)';
+      stageEl.textContent = `🏆 ${mLabel} | ${formatTag}`;
+    }
+
+    let rem = match.timer?.remainingSeconds ?? 450;
     if (match.timer?.isRunning && ScoreboardRuntime.timerAnchor && ScoreboardRuntime.timerAnchor.isRunning) {
       const elapsedSec = Math.max(0, Math.floor((Date.now() - ScoreboardRuntime.timerAnchor.receivedAt) / 1000));
       rem = Math.max(0, ScoreboardRuntime.timerAnchor.remaining - elapsedSec);
@@ -335,19 +346,41 @@
 
     const statusBadge = document.getElementById('sbClockStatus');
     const statusText = document.getElementById('sbClockStatusText');
+    const clockSubLabel = document.getElementById('sbClockSubLabel');
+    const period = match.timer?.period || 'first_half';
 
     if (match.isMatchEnded) {
-      statusText.textContent = "FULL TIME (종료)";
+      statusText.textContent = "FULL TIME (경기 종료)";
       statusBadge.style.color = "var(--danger-red)";
       statusBadge.style.borderColor = "var(--danger-red)";
-    } else if (match.timer?.isRunning) {
-      statusText.textContent = "LIVE MATCH";
-      statusBadge.style.color = "var(--live-green)";
-      statusBadge.style.borderColor = "var(--live-green)";
-    } else {
-      statusText.textContent = "PAUSED (일시정지)";
+      if (clockSubLabel) clockSubLabel.textContent = "FULL TIME";
+    } else if (period === 'halftime') {
+      statusText.textContent = match.timer?.isRunning ? "HALF TIME · 휴식 중" : "HALF TIME (휴식 대기)";
       statusBadge.style.color = "var(--warning-yellow)";
       statusBadge.style.borderColor = "var(--warning-yellow)";
+      if (clockSubLabel) clockSubLabel.textContent = "HALF TIME";
+    } else if (period === 'second_half') {
+      if (match.timer?.isRunning) {
+        statusText.textContent = "후반전 · 2ND HALF LIVE";
+        statusBadge.style.color = "var(--live-green)";
+        statusBadge.style.borderColor = "var(--live-green)";
+      } else {
+        statusText.textContent = "후반전 (일시정지)";
+        statusBadge.style.color = "var(--warning-yellow)";
+        statusBadge.style.borderColor = "var(--warning-yellow)";
+      }
+      if (clockSubLabel) clockSubLabel.textContent = "2ND HALF";
+    } else {
+      if (match.timer?.isRunning) {
+        statusText.textContent = "전반전 · 1ST HALF LIVE";
+        statusBadge.style.color = "var(--live-green)";
+        statusBadge.style.borderColor = "var(--live-green)";
+      } else {
+        statusText.textContent = "전반전 (일시정지)";
+        statusBadge.style.color = "var(--warning-yellow)";
+        statusBadge.style.borderColor = "var(--warning-yellow)";
+      }
+      if (clockSubLabel) clockSubLabel.textContent = "1ST HALF";
     }
 
     // 5. 볼 점유율 듀얼 가로형 그래픽 렌더링 (핵심 요구사항 5)
@@ -517,6 +550,10 @@
     modal.classList.remove('hidden');
 
     // 1. 스코어 및 팀명
+    const modalTitleEl = document.getElementById('modalTournamentMatchTitle');
+    if (modalTitleEl) {
+      modalTitleEl.textContent = `${match.matchLabel || '학교폭력예방 풋살대회'} 최종 결과`;
+    }
     document.getElementById('modalTeam1Name').textContent = t1Name;
     document.getElementById('modalTeam2Name').textContent = t2Name;
     document.getElementById('modalTeam1Score').textContent = s1;

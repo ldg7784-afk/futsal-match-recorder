@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
-  <title>풋살대회 대진표</title>
-  <meta name="description" content="풋살대회 대진표 - 구글시트 남자부(8팀)·여자부(4팀) 신청 팀 정리, 남·여 대진 추첨, 남자부·여자부 토너먼트 대진표 및 경기 종료 확정">
+  <title>풋살대회 대진표 (남자부 8강 토너먼트)</title>
+  <meta name="description" content="풋살대회 대진표 - 구글시트 남자부 8팀 신청 정리, 대진 추첨, 8강·4강·결승 토너먼트 대진표 및 경기 종료 확정">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
@@ -48,16 +48,16 @@
     </header>
 
     <!-- =====================================================================
-         [상단 영역] 좌측: 구글시트 신청 팀 정리 (남자부 8팀 / 여자부 4팀)
-                    우측: 남자부 · 여자부 대진 추첨 콘솔
+         [상단 영역] 좌측: 구글시트 남자부 신청 팀 정리 (8팀)
+                    우측: 남자부 대진 추첨 콘솔
          ===================================================================== -->
     <section class="teacher-only-section glass-card tournament-admin-panel" id="teacherOperationsSection">
       <div class="admin-panel-header">
         <div>
-          <span class="section-step-pill">구글시트 실시간 연동 &amp; 남·여 대진 추첨</span>
-          <h2 class="section-main-heading">1. 신청 팀 현황 (남자부 8팀 · 여자부 4팀) 및 대진 추첨</h2>
+          <span class="section-step-pill">구글시트 실시간 연동 &amp; 남자부 대진 추첨</span>
+          <h2 class="section-main-heading">1. 남자부 신청 팀 현황 (8팀) 및 대진 추첨</h2>
           <p class="section-sub-desc">
-            연결된 구글시트에 학생들이 신청하면 <strong>남자부(8팀)</strong>와 <strong>여자부(4팀)</strong>로 자동 정리되며, 우측에서 각 부문 대진을 추첨합니다.
+            연결된 구글시트에 신청한 <strong>남자부 8팀</strong>을 자동 정리하며, 우측에서 8강 토너먼트 대진을 추첨합니다. 추첨된 대진은 <strong>경기 기록 운영원 앱</strong>에 실시간 자동 연동됩니다.
           </p>
         </div>
         <div class="admin-header-actions">
@@ -75,12 +75,12 @@
       <div id="studentLinkCopyFeedback" class="copy-feedback-text"></div>
       <div id="automatedTestResultBox" class="test-result-panel hidden"></div>
 
-      <!-- 2단 구성: [좌] 구글시트 남자부 8팀 / 여자부 4팀 정리 보드 | [우] 남자부 / 여자부 대진 추첨 -->
+      <!-- 2단 구성: [좌] 구글시트 남자부 8팀 정리 보드 | [우] 남자부 대진 추첨 -->
       <div class="teacher-two-col-grid">
-        <!-- 좌측 카드: 구글시트 연동 + 남자부(8팀) / 여자부(4팀) 신청 팀 정리 -->
+        <!-- 좌측 카드: 구글시트 연동 + 남자부(8팀) 신청 팀 정리 -->
         <div class="teacher-sub-card">
           <div class="sub-card-header-line">
-            <h3 class="sub-card-title">📋 구글시트 신청 팀 정리 (남자 8팀 · 여자 4팀)</h3>
+            <h3 class="sub-card-title">📋 구글시트 신청 팀 정리 (남자부 8팀)</h3>
             <button type="button" id="fetchGoogleSheetBtn" class="btn-primary">
               🔄 구글시트에서 팀 불러오기
             </button>
@@ -98,34 +98,24 @@
 
           <div id="teamValidationStatusBox" class="validation-alert-box neutral"></div>
 
-          <!-- 남자부 8팀 / 여자부 4팀 나란히 딱 정리된 보드 -->
-          <div class="gender-organized-board">
-            <!-- 남자부 8팀 -->
+          <!-- 남자부 8팀 정리 보드 (여자부 취소로 남자부 단독 진행) -->
+          <div class="gender-organized-board" style="grid-template-columns: 1fr;">
             <div class="gender-division-column male-division-box">
               <div class="division-box-header">
-                <span class="division-title">🟦 남자부 신청 팀</span>
+                <span class="division-title">🟦 남자부 신청 팀 (8강 토너먼트)</span>
                 <span id="maleTeamCountBadge" class="division-count-pill count-bad">0 / 8팀</span>
               </div>
-              <ul id="maleTeamsOrganizedList" class="organized-team-list"></ul>
-            </div>
+              <ul id="maleTeamsOrganizedList" class="organized-team-list" style="display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 0.45rem;"></ul>
 
-            <!-- 여자부 4팀 -->
-            <div class="gender-division-column female-division-box">
-              <div class="division-box-header">
-                <span class="division-title">🟥 여자부 신청 팀</span>
-                <span id="femaleTeamCountBadge" class="division-count-pill count-bad">0 / 4팀</span>
-              </div>
-              <ul id="femaleTeamsOrganizedList" class="organized-team-list"></ul>
-
-              <div class="sample-test-btns-row" style="margin-top: auto; padding-top: 0.5rem;">
+              <div class="sample-test-btns-row" style="margin-top: 0.65rem; padding-top: 0.5rem; border-top: 1px dashed #cbd5e1;">
                 <button type="button" id="clearSheetTeamsBtn" class="btn-chip">
                   🗑️ 비우기 (0팀 대기)
                 </button>
                 <button type="button" id="loadSample12TeamsBtn" class="btn-chip">
-                  🧪 연습용 샘플 12팀
+                  🧪 연습용 샘플 8팀
                 </button>
                 <button type="button" id="loadInvalidTeamsTestBtn" class="btn-chip btn-chip-warn">
-                  ⚠️ 부족(남7·여3) 테스트
+                  ⚠️ 부족(7팀) 테스트
                 </button>
               </div>
             </div>
@@ -143,31 +133,23 @@
           </details>
         </div>
 
-        <!-- 우측 카드: 남자부 / 여자부 대진 추첨 콘솔 -->
+        <!-- 우측 카드: 남자부 대진 추첨 콘솔 -->
         <div class="teacher-sub-card">
           <div class="sub-card-header-line">
             <div>
-              <h3 class="sub-card-title">🎲 남자부 · 여자부 대진 추첨</h3>
-              <p class="sub-card-help">남자부(8팀)와 여자부(4팀)를 한 번에 추첨하거나 부문별로 따로 추첨할 수 있습니다.</p>
+              <h3 class="sub-card-title">🎲 남자부 8강 대진 추첨</h3>
+              <p class="sub-card-help">남자부 8팀을 무작위 시드 추첨하여 8강 제1~4경기 대진을 자동 생성합니다.</p>
             </div>
           </div>
 
           <!-- 추첨 액션 버튼 그룹 -->
           <div class="draw-action-buttons-box">
             <button type="button" id="drawSeedsAndGenerateBtn" class="btn-primary btn-draw-main">
-              🎲 남자부(8팀) + 여자부(4팀) 전체 대진 추첨
+              🎲 남자부(8팀) 8강 대진 추첨하기
             </button>
-            <div class="draw-sub-buttons-row">
-              <button type="button" id="drawMaleOnlyBtn" class="btn-secondary btn-draw-male">
-                🟦 남자부(8팀) 대진만 다시 추첨
-              </button>
-              <button type="button" id="drawFemaleOnlyBtn" class="btn-secondary btn-draw-female">
-                🟥 여자부(4팀) 대진만 다시 추첨
-              </button>
-            </div>
           </div>
 
-          <!-- 추첨된 1라운드 매치업 요약 (남자부 8강 4경기 + 여자부 4강 2경기) -->
+          <!-- 추첨된 1라운드 매치업 요약 (남자부 8강 4경기) -->
           <div id="drawnMatchupsSummaryBox" class="drawn-matchups-summary-box"></div>
 
           <div class="data-safety-bar" style="margin-top: auto;">
@@ -180,13 +162,13 @@
     </section>
 
     <!-- =====================================================================
-         [하단 영역] 남자부 토너먼트 대진표 (8팀) & 여자부 토너먼트 대진표 (4팀) 분리 표시
+         [하단 영역] 남자부 토너먼트 대진표 (8강 → 4강 → 결승)
          ===================================================================== -->
     <section class="glass-card tournament-bracket-section" id="studentAndTeacherBracketSection">
       <div class="bracket-section-header">
         <div>
-          <span class="section-step-pill">남자부(8강) · 여자부(4강) 분리 토너먼트</span>
-          <h2 class="section-main-heading">2. 남자부 / 여자부 토너먼트 대진표 및 경기 결과 확정</h2>
+          <span class="section-step-pill">남자부 8팀 단독 토너먼트 (8강·4강 7:30×2 · 결승 15:00×2)</span>
+          <h2 class="section-main-heading">2. 남자부 토너먼트 대진표 및 경기 결과 확정</h2>
           <p class="section-sub-desc">
             각 경기에서 점수를 입력하고 <strong>‘🏁 경기 종료 확정’</strong> 버튼을 누르면 <strong>승패 · 점수 · 다음 라운드 진출자</strong>가 즉시 표시되고 다음 라운드로 자동 진출합니다.
           </p>
@@ -197,7 +179,7 @@
       <!-- 최근 확정 결과 요약 바 -->
       <div id="currentTournamentMatchBanner"></div>
 
-      <!-- 남자부 대진표 (8강->4강->결승) + 여자부 대진표 (4강->결승) 렌더링 영역 -->
+      <!-- 남자부 대진표 (8강->4강->결승) 렌더링 영역 -->
       <div id="tournamentBracketContainer" class="tournament-bracket-container"></div>
     </section>
 
@@ -208,7 +190,7 @@
       <div class="bracket-section-header">
         <div>
           <span class="section-step-pill">교사용 진행 상태 요약</span>
-          <h2 class="section-main-heading">3. 남자부 · 여자부 전체 경기 진행 현황</h2>
+          <h2 class="section-main-heading">3. 남자부 전체 경기 진행 현황 (총 7경기)</h2>
         </div>
         <span id="teacherDashboardSummaryStats" class="seed-audit-chip">집계 중</span>
       </div>
@@ -300,6 +282,7 @@
     </div>
   </div>
 
-  <script src="tournament.js"></script>
+  <script src="futsal-sync.js?v=2"></script>
+  <script src="tournament.js?v=2"></script>
 </body>
 </html>

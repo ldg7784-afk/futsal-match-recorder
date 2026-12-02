@@ -11,6 +11,7 @@
   const NTFY_TOPIC = 'cdhs_futsal_live_sync_2026';
   const MATCH_STORAGE_KEY = 'futsal_shared_match_state';
   const POSSESSION_STORAGE_KEY = 'futsal_possession_data';
+  const TOURNAMENT_STORAGE_KEY = 'futsal_tournament_v3_sheet_sync';
 
   const FutsalCloudSync = {
     clientId: 'fs_' + Math.random().toString(36).slice(2, 10) + '_' + Date.now(),
@@ -18,6 +19,7 @@
     theme: 'light',
     onMatchUpdate: null,
     onPossessionUpdate: null,
+    onTournamentUpdate: null,
 
     sse: null,
     sseConnected: false,
@@ -25,12 +27,12 @@
     isPulling: false,
 
     // Per-channel state tracking to prevent stale overrides
-    lastAppliedRev: { match: 0, possession: 0 },
-    lastLocalWriteAt: { match: 0, possession: 0 },
-    inFlightPush: { match: 0, possession: 0 },
-    debounceTimers: { match: null, possession: null },
-    lastThrottlePushAt: { match: 0, possession: 0 },
-    queuedPayload: { match: null, possession: null },
+    lastAppliedRev: { match: 0, possession: 0, tournament: 0 },
+    lastLocalWriteAt: { match: 0, possession: 0, tournament: 0 },
+    inFlightPush: { match: 0, possession: 0, tournament: 0 },
+    debounceTimers: { match: null, possession: null, tournament: null },
+    lastThrottlePushAt: { match: 0, possession: 0, tournament: 0 },
+    queuedPayload: { match: null, possession: null, tournament: null },
 
     badgeEl: null,
     dotEl: null,
@@ -42,6 +44,7 @@
       this.theme = options.theme || 'light';
       this.onMatchUpdate = typeof options.onMatchUpdate === 'function' ? options.onMatchUpdate : null;
       this.onPossessionUpdate = typeof options.onPossessionUpdate === 'function' ? options.onPossessionUpdate : null;
+      this.onTournamentUpdate = typeof options.onTournamentUpdate === 'function' ? options.onTournamentUpdate : null;
 
       this.mountBadge();
       this.setBadgeState('connecting');
@@ -217,6 +220,13 @@
         if (this.onPossessionUpdate) {
           this.onPossessionUpdate(data, force);
         }
+      } else if (type === 'tournament') {
+        try {
+          localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(data));
+        } catch (_) {}
+        if (this.onTournamentUpdate) {
+          this.onTournamentUpdate(data, force);
+        }
       }
     },
 
@@ -231,6 +241,9 @@
         if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const json = await res.json();
         if (json && json.success) {
+          if (json.tournament) {
+            this.applyRemoteData('tournament', json.tournament, json.tournament.serverUpdatedAt, isInitial);
+          }
           if (json.match) {
             this.applyRemoteData('match', json.match, json.match.serverUpdatedAt, isInitial);
           }
@@ -250,7 +263,7 @@
 
     // Schedule or immediately send state update to cloud
     push(type, data, options = {}) {
-      if (!data || (type !== 'match' && type !== 'possession')) return;
+      if (!data || (type !== 'match' && type !== 'possession' && type !== 'tournament')) return;
 
       this.lastLocalWriteAt[type] = Date.now();
       this.queuedPayload[type] = data;
@@ -352,7 +365,7 @@
             if (msg.clientId && msg.clientId === this.clientId) return;
 
             this.setBadgeState('connected');
-            if (msg.data && (msg.type === 'match' || msg.type === 'possession')) {
+            if (msg.data && (msg.type === 'match' || msg.type === 'possession' || msg.type === 'tournament')) {
               this.applyRemoteData(msg.type, msg.data, msg.rev, false);
             } else if (msg.fetch) {
               this.pullAll(false);

@@ -248,18 +248,14 @@
     },
 
     SAMPLE_VALID_ROWS: [
-      { '이름': '가짜학생1', '학번': '10101', '팀명': '청룡 FC', '성별': '남자부' },
-      { '이름': '가짜학생2', '학번': '10102', '팀명': '백호 유나이티드', '성별': '남자부' },
-      { '이름': '가짜학생3', '학번': '10201', '팀명': '스톰 스트라이커즈', '성별': '남자부' },
-      { '이름': '가짜학생4', '학번': '10202', '팀명': '썬더 일레븐', '성별': '남자부' },
-      { '이름': '가짜학생5', '학번': '10301', '팀명': '골든 이글스', '성별': '남자부' },
-      { '이름': '가짜학생6', '학번': '10302', '팀명': '아이언 실드', '성별': '남자부' },
-      { '이름': '가짜학생7', '학번': '10401', '팀명': '블루 웨이브', '성별': '남자부' },
-      { '이름': '가짜학생8', '학번': '10402', '팀명': '레드 피닉스', '성별': '남자부' },
-      { '이름': '가짜학생9', '학번': '20101', '팀명': '퀸즈 스타즈', '성별': '여자부' },
-      { '이름': '가짜학생10', '학번': '20201', '팀명': '아테나 FC', '성별': '여자부' },
-      { '이름': '가짜학생11', '학번': '20301', '팀명': '빅토리아 윙즈', '성별': '여자부' },
-      { '이름': '가짜학생12', '학번': '20401', '팀명': '오로라 레이디스', '성별': '여자부' }
+      { '이름': '가짜학생1', '학번': '10101', '팀명': '청룡 FC', '성별': '남자부', '선수1': '10101 김민준', '선수2': '10102 이서준', '선수3': '10103 박도윤', '선수4': '10104 정예준', '선수5': '10105 최시우' },
+      { '이름': '가짜학생2', '학번': '10102', '팀명': '백호 유나이티드', '성별': '남자부', '선수1': '10201 강하준', '선수2': '10202 조은우', '선수3': '10203 윤지호', '선수4': '10204 장유준', '선수5': '10205 임선우' },
+      { '이름': '가짜학생3', '학번': '10201', '팀명': '스톰 스트라이커즈', '성별': '남자부', '선수1': '10301 한지훈', '선수2': '10302 서민재', '선수3': '10303 오현우', '선수4': '10304 신도현', '선수5': '10305 권우진' },
+      { '이름': '가짜학생4', '학번': '10202', '팀명': '썬더 일레븐', '성별': '남자부', '선수1': '10401 황건우', '선수2': '10402 안준서', '선수3': '10403 송시윤', '선수4': '10404 유하람', '선수5': '10405 전민성' },
+      { '이름': '가짜학생5', '학번': '10301', '팀명': '골든 이글스', '성별': '남자부', '선수1': '20101 홍승현', '선수2': '20102 문지후', '선수3': '20103 양준혁', '선수4': '20104 손태양', '선수5': '20105 배현준' },
+      { '이름': '가짜학생6', '학번': '10302', '팀명': '아이언 실드', '성별': '남자부', '선수1': '20201 백성민', '선수2': '20202 허유찬', '선수3': '20203 남도훈', '선수4': '20204 심재원', '선수5': '20205 노건희' },
+      { '이름': '가짜학생7', '학번': '10401', '팀명': '블루 웨이브', '성별': '남자부', '선수1': '20301 하준영', '선수2': '20302 곽시온', '선수3': '20303 성민규', '선수4': '20304 차승우', '선수5': '20305 주은성' },
+      { '이름': '가짜학생8', '학번': '10402', '팀명': '레드 피닉스', '성별': '남자부', '선수1': '20401 우지환', '선수2': '20402 구태훈', '선수3': '20403 나현서', '선수4': '20404 진서진', '선수5': '20405 민준호' }
     ],
 
     SAMPLE_INVALID_ROWS: [
@@ -269,10 +265,7 @@
       { '이름': '테스트4', '학번': '10202', '팀명': '썬더 일레븐', '성별': '남' },
       { '이름': '테스트5', '학번': '10301', '팀명': '골든 이글스', '성별': '남' },
       { '이름': '테스트6', '학번': '10302', '팀명': '아이언 실드', '성별': '남' },
-      { '이름': '테스트7', '학번': '10401', '팀명': '블루 웨이브', '성별': '남' },
-      { '이름': '테스트8', '학번': '20101', '팀명': '퀸즈 스타즈', '성별': '여' },
-      { '이름': '테스트9', '학번': '20201', '팀명': '아테나 FC', '성별': '여' },
-      { '이름': '테스트10', '학번': '20301', '팀명': '빅토리아 윙즈', '성별': '여' }
+      { '이름': '테스트7', '학번': '10401', '팀명': '블루 웨이브', '성별': '남' }
     ],
 
     parseSheetIds(sheetUrl) {
@@ -432,58 +425,47 @@
       });
 
       const teams = Array.from(deduplicatedMap.values());
-      const maleTeams = teams.filter(t => t.gender === '남').map((t, i) => ({
-        ...t,
-        teamId: `M_TEAM_${i + 1}`,
-        divisionOrder: i + 1
-      }));
-      const femaleTeams = teams.filter(t => t.gender === '여').map((t, i) => ({
-        ...t,
-        teamId: `F_TEAM_${i + 1}`,
-        divisionOrder: i + 1
-      }));
-      const unknownTeams = teams.filter(t => t.gender !== '남' && t.gender !== '여');
+      // 여자부 취소로 남자부만 진행 (성별 미기재 신청도 남자부로 자동 수용, 명시적 '여'만 제외)
+      const maleTeams = teams
+        .filter(t => t.gender !== '여')
+        .map((t, i) => ({
+          ...t,
+          gender: '남',
+          teamId: `M_TEAM_${i + 1}`,
+          divisionOrder: i + 1
+        }));
 
       const isMaleValid = maleTeams.length === 8;
-      const isFemaleValid = femaleTeams.length === 4;
-      const isValid = isMaleValid && isFemaleValid && unknownTeams.length === 0;
+      const isValid = isMaleValid;
 
       let message = '';
       let guide = '';
       if (isValid) {
-        message = `검증 완료: 남자부 8팀, 여자부 4팀 (총 12팀) 신청이 모두 확인되었습니다!`;
-        guide = `우측의 [🎲 남자부 / 여자부 대진 추첨] 버튼을 눌러 각 부문별 토너먼트 대진표를 추첨하세요.`;
-      } else if (maleTeams.length === 0 && femaleTeams.length === 0) {
-        message = `남자 8팀, 여자 4팀이 필요합니다. 현재 남/여 팀 수: 남 0, 여 0 (현재 구글시트에 신청한 팀이 없습니다)`;
-        guide = `학생들이 구글폼(구글시트)에 신청을 완료한 뒤 [🔄 구글시트에서 팀 불러오기]를 누르면 남자부(8팀)·여자부(4팀) 칸에 자동으로 채워집니다.`;
+        message = `검증 완료: 남자부 8팀 신청이 모두 확인되었습니다!`;
+        guide = `우측의 [🎲 남자부(8팀) 8강 대진 추첨하기] 버튼을 눌러 8강 토너먼트 대진표를 생성하세요.`;
+      } else if (maleTeams.length === 0) {
+        message = `남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 0팀 (구글시트 신청 대기 중)`;
+        guide = `학생들이 구글폼(구글시트)에 신청을 완료한 뒤 [🔄 구글시트에서 팀 불러오기]를 누르면 남자부 8팀 칸에 자동으로 채워집니다.`;
       } else {
-        message = `남자 8팀, 여자 4팀이 필요합니다. 현재 남/여 팀 수: 남 ${maleTeams.length}, 여 ${femaleTeams.length}`;
-        const issues = [];
-        if (maleTeams.length !== 8) {
-          const diff = 8 - maleTeams.length;
-          issues.push(diff > 0 ? `남자부 ${diff}팀 추가 신청 대기 중(현재 ${maleTeams.length}/8팀)` : `남자부 ${Math.abs(diff)}팀 초과(현재 ${maleTeams.length}/8팀)`);
-        }
-        if (femaleTeams.length !== 4) {
-          const diff = 4 - femaleTeams.length;
-          issues.push(diff > 0 ? `여자부 ${diff}팀 추가 신청 대기 중(현재 ${femaleTeams.length}/4팀)` : `여자부 ${Math.abs(diff)}팀 초과(현재 ${femaleTeams.length}/4팀)`);
-        }
-        if (unknownTeams.length > 0) {
-          issues.push(`성별 미분류 팀 ${unknownTeams.length}개('남자부' 또는 '여자부'로 표기 필요)`);
-        }
-        guide = `[신청 현황] ${issues.join(' · ')}`;
+        message = `남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 ${maleTeams.length}팀`;
+        const diff = 8 - maleTeams.length;
+        const issue = diff > 0
+          ? `남자부 ${diff}팀 추가 신청 대기 중(현재 ${maleTeams.length}/8팀)`
+          : `남자부 ${Math.abs(diff)}팀 초과(현재 ${maleTeams.length}/8팀)`;
+        guide = `[신청 현황] ${issue}`;
       }
 
       return {
         isValid,
         isMaleValid,
-        isFemaleValid,
+        isFemaleValid: true,
         sourceLabel,
-        totalCount: maleTeams.length + femaleTeams.length,
+        totalCount: maleTeams.length,
         maleCount: maleTeams.length,
-        femaleCount: femaleTeams.length,
-        teams: [...maleTeams, ...femaleTeams],
+        femaleCount: 0,
+        teams: [...maleTeams],
         maleTeams,
-        femaleTeams,
+        femaleTeams: [],
         message,
         guide
       };
@@ -520,7 +502,7 @@
     },
 
     /**
-     * 추첨 전 빈 대진표 틀(남자부 8강->4강->결승 7경기 + 여자부 4강->결승 3경기)을 생성합니다.
+     * 추첨 전 빈 대진표 틀(남자부 8강->4강->결승 7경기)을 생성합니다.
      */
     createEmptyBracketSkeleton() {
       return [
@@ -533,27 +515,16 @@
         { matchId: 'M_M5', division: '남자부', roundNumber: 2, roundName: '남자부 4강', matchNumber: 5, matchLabel: '남자부 4강 제1경기', teamAId: null, teamBId: null, teamASourceLabel: '남자부 8강 1경기 승자', teamBSourceLabel: '남자부 8강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M7', nextSlot: 'A' },
         { matchId: 'M_M6', division: '남자부', roundNumber: 2, roundName: '남자부 4강', matchNumber: 6, matchLabel: '남자부 4강 제2경기', teamAId: null, teamBId: null, teamASourceLabel: '남자부 8강 3경기 승자', teamBSourceLabel: '남자부 8강 4경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M7', nextSlot: 'B' },
         // 남자부 결승 (1경기)
-        { matchId: 'M_M7', division: '남자부', roundNumber: 3, roundName: '남자부 결승', matchNumber: 7, matchLabel: '남자부 대망의 결승전', teamAId: null, teamBId: null, teamASourceLabel: '남자부 4강 1경기 승자', teamBSourceLabel: '남자부 4강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: null, nextSlot: null },
-
-        // 여자부 4강 (2경기)
-        { matchId: 'M_F1', division: '여자부', roundNumber: 1, roundName: '여자부 4강', matchNumber: 1, matchLabel: '여자부 4강 제1경기', teamAId: null, teamBId: null, teamASourceLabel: '여자부 추첨 시드 #1', teamBSourceLabel: '여자부 추첨 시드 #4', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_F3', nextSlot: 'A' },
-        { matchId: 'M_F2', division: '여자부', roundNumber: 1, roundName: '여자부 4강', matchNumber: 2, matchLabel: '여자부 4강 제2경기', teamAId: null, teamBId: null, teamASourceLabel: '여자부 추첨 시드 #2', teamBSourceLabel: '여자부 추첨 시드 #3', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_F3', nextSlot: 'B' },
-        // 여자부 결승 (1경기)
-        { matchId: 'M_F3', division: '여자부', roundNumber: 2, roundName: '여자부 결승', matchNumber: 3, matchLabel: '여자부 대망의 결승전', teamAId: null, teamBId: null, teamASourceLabel: '여자부 4강 1경기 승자', teamBSourceLabel: '여자부 4강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: null, nextSlot: null }
+        { matchId: 'M_M7', division: '남자부', roundNumber: 3, roundName: '남자부 결승', matchNumber: 7, matchLabel: '남자부 대망의 결승전', teamAId: null, teamBId: null, teamASourceLabel: '남자부 4강 1경기 승자', teamBSourceLabel: '남자부 4강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: null, nextSlot: null }
       ];
     },
 
     generateTournament(teams, customSeedValue = null) {
-      RoleAuthModule.assertTeacherPermission('시드 추첨 및 남·여 토너먼트 대진 생성');
+      RoleAuthModule.assertTeacherPermission('시드 추첨 및 남자부 8강 토너먼트 대진 생성');
 
-      if (!Array.isArray(teams) || teams.length !== 12) {
-        throw new Error(`토너먼트 대진 생성은 정확히 12팀(남 8, 여 4)이어야 합니다. (현재 ${teams ? teams.length : 0}팀)`);
-      }
-
-      const maleTeams = teams.filter(t => t.gender === '남');
-      const femaleTeams = teams.filter(t => t.gender === '여');
-      if (maleTeams.length !== 8 || femaleTeams.length !== 4) {
-        throw new Error(`남자 8팀, 여자 4팀이 필요합니다. 현재 남/여 팀 수: 남 ${maleTeams.length}, 여 ${femaleTeams.length}`);
+      const maleTeams = Array.isArray(teams) ? teams.filter(t => t.gender !== '여') : [];
+      if (maleTeams.length !== 8) {
+        throw new Error(`남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 ${maleTeams.length}팀`);
       }
 
       const tournamentId = 'TRN_' + Date.now();
@@ -563,14 +534,8 @@
         ...t,
         teamId: t.teamId || `M_TEAM_${idx + 1}`,
         seedNumber: idx + 1,
-        division: '남자부'
-      }));
-
-      const shuffledFemales = this.shuffleWithSeed(femaleTeams, seedValue + '_FEMALE').map((t, idx) => ({
-        ...t,
-        teamId: t.teamId || `F_TEAM_${idx + 1}`,
-        seedNumber: idx + 1,
-        division: '여자부'
+        division: '남자부',
+        gender: '남'
       }));
 
       const maleMatches = [
@@ -701,62 +666,6 @@
         }
       ];
 
-      const femaleMatches = [
-        {
-          matchId: 'M_F1',
-          division: '여자부',
-          tournamentId,
-          roundNumber: 1,
-          roundName: '여자부 4강',
-          matchNumber: 1,
-          matchLabel: '여자부 4강 제1경기',
-          teamAId: shuffledFemales[0].teamId,
-          teamBId: shuffledFemales[3].teamId,
-          status: '진행',
-          scoreA: 0,
-          scoreB: 0,
-          winnerTeamId: null,
-          nextMatchId: 'M_F3',
-          nextSlot: 'A'
-        },
-        {
-          matchId: 'M_F2',
-          division: '여자부',
-          tournamentId,
-          roundNumber: 1,
-          roundName: '여자부 4강',
-          matchNumber: 2,
-          matchLabel: '여자부 4강 제2경기',
-          teamAId: shuffledFemales[1].teamId,
-          teamBId: shuffledFemales[2].teamId,
-          status: '대기',
-          scoreA: 0,
-          scoreB: 0,
-          winnerTeamId: null,
-          nextMatchId: 'M_F3',
-          nextSlot: 'B'
-        },
-        {
-          matchId: 'M_F3',
-          division: '여자부',
-          tournamentId,
-          roundNumber: 2,
-          roundName: '여자부 결승',
-          matchNumber: 3,
-          matchLabel: '여자부 대망의 결승전',
-          teamAId: null,
-          teamBId: null,
-          teamASourceLabel: '여자부 4강 1경기 승자',
-          teamBSourceLabel: '여자부 4강 2경기 승자',
-          status: '대기',
-          scoreA: 0,
-          scoreB: 0,
-          winnerTeamId: null,
-          nextMatchId: null,
-          nextSlot: null
-        }
-      ];
-
       return {
         tournament: {
           tournamentId,
@@ -767,13 +676,12 @@
         seed: {
           tournamentId,
           seedValue,
-          maleSeedValue: seedValue + '_MALE',
-          femaleSeedValue: seedValue + '_FEMALE'
+          maleSeedValue: seedValue + '_MALE'
         },
-        teams: [...shuffledMales, ...shuffledFemales],
+        teams: [...shuffledMales],
         maleTeams: shuffledMales,
-        femaleTeams: shuffledFemales,
-        matches: [...maleMatches, ...femaleMatches]
+        femaleTeams: [],
+        matches: [...maleMatches]
       };
     }
   };
@@ -943,16 +851,27 @@
         if (raw) {
           const parsed = JSON.parse(raw);
           this.state = { ...this.state, ...parsed };
+          // 여자부 취소 반영: 기존 캐시에 여자부 경기/팀이 남아있으면 남자부만 유지
+          if (Array.isArray(this.state.matches)) {
+            this.state.matches = this.state.matches.filter(m => m.division === '남자부' || (m.matchId && m.matchId.startsWith('M_M')));
+          }
+          if (Array.isArray(this.state.teams)) {
+            this.state.teams = this.state.teams.filter(t => t.gender !== '여' && t.division !== '여자부');
+          }
+          this.state.femaleTeams = [];
         }
       } catch (e) { }
       return this.state;
     },
 
-    save(broadcastType = 'TOURNAMENT_UPDATE') {
+    save(broadcastType = 'TOURNAMENT_UPDATE', syncCloud = true) {
       try {
         this.state.updatedAt = Date.now();
         localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(this.state));
         TournamentSyncBus.post(broadcastType, this.state);
+        if (syncCloud && window.FutsalCloudSync) {
+          window.FutsalCloudSync.push('tournament', this.state, { immediate: true });
+        }
       } catch (e) { }
     },
 
@@ -1024,6 +943,25 @@
           this.renderAll();
         }
       });
+
+      // 크로스 디바이스 클라우드 실시간 동기화 (대진표 ⇄ 경기 기록 운영원 ⇄ 전광판)
+      if (window.FutsalCloudSync) {
+        window.FutsalCloudSync.init({
+          role: 'tournament',
+          theme: 'light',
+          onTournamentUpdate: (remoteState) => {
+            if (!remoteState) return;
+            TournamentStore.state = { ...TournamentStore.state, ...remoteState };
+            if (Array.isArray(TournamentStore.state.matches)) {
+              TournamentStore.state.matches = TournamentStore.state.matches.filter(
+                m => m.division === '남자부' || (m.matchId && m.matchId.startsWith('M_M'))
+              );
+            }
+            TournamentStore.state.femaleTeams = [];
+            this.renderAll();
+          }
+        });
+      }
     },
 
     bindEvents() {
@@ -1103,14 +1041,14 @@
         }
       });
 
-      // (선택) 샘플 12팀(남8+여4) 연습용 채우기
+      // (선택) 샘플 8팀(남자부) 연습용 채우기
       document.getElementById('loadSample12TeamsBtn')?.addEventListener('click', () => {
         try {
           const colMap = this.readColumnMapInputs();
           const res = SheetSyncModule.extractAndValidateTeams(
             SheetSyncModule.SAMPLE_VALID_ROWS,
             colMap,
-            '연습용 샘플 12팀(남8+여4)'
+            '연습용 샘플 8팀(남자부)'
           );
           TournamentStore.state.validationResult = res;
           TournamentStore.save();
@@ -1120,14 +1058,14 @@
         }
       });
 
-      // (선택) 부족(남7+여3) 오류 테스트
+      // (선택) 부족(남7) 오류 테스트
       document.getElementById('loadInvalidTeamsTestBtn')?.addEventListener('click', () => {
         try {
           const colMap = this.readColumnMapInputs();
           const res = SheetSyncModule.extractAndValidateTeams(
             SheetSyncModule.SAMPLE_INVALID_ROWS,
             colMap,
-            '오류 검증용 데이터(남7+여3)'
+            '오류 검증용 데이터(남자부 7팀)'
           );
           TournamentStore.state.validationResult = res;
           TournamentStore.save();
@@ -1137,38 +1075,21 @@
         }
       });
 
-      // 대진 추첨 실행
-      const executeDraw = (mode = 'ALL') => {
+      // 대진 추첨 실행 (남자부 8강 토너먼트)
+      const executeDraw = () => {
         try {
           const val = TournamentStore.state.validationResult;
           if (!val || !val.isValid) {
-            alert(val ? val.message : '먼저 신청 팀(남자 8팀, 여자 4팀)이 모두 신청되어야 대진 추첨이 가능합니다.');
+            alert(val ? val.message : '먼저 남자부 8팀 신청이 모두 완료되어야 대진 추첨이 가능합니다.');
             return;
           }
           const generated = BracketGeneratorModule.generateTournament(val.teams);
-
-          if (mode === 'MALE_ONLY' && TournamentStore.state.matches && TournamentStore.state.matches.length > 0) {
-            const existingFemaleMatches = TournamentStore.state.matches.filter(m => m.division === '여자부');
-            const newMaleMatches = generated.matches.filter(m => m.division === '남자부');
-            TournamentStore.state.maleTeams = generated.maleTeams;
-            TournamentStore.state.teams = [...generated.maleTeams, ...(TournamentStore.state.femaleTeams || generated.femaleTeams)];
-            TournamentStore.state.matches = [...newMaleMatches, ...existingFemaleMatches];
-            TournamentStore.state.seed = generated.seed;
-          } else if (mode === 'FEMALE_ONLY' && TournamentStore.state.matches && TournamentStore.state.matches.length > 0) {
-            const existingMaleMatches = TournamentStore.state.matches.filter(m => m.division === '남자부');
-            const newFemaleMatches = generated.matches.filter(m => m.division === '여자부');
-            TournamentStore.state.femaleTeams = generated.femaleTeams;
-            TournamentStore.state.teams = [...(TournamentStore.state.maleTeams || generated.maleTeams), ...generated.femaleTeams];
-            TournamentStore.state.matches = [...existingMaleMatches, ...newFemaleMatches];
-            TournamentStore.state.seed = generated.seed;
-          } else {
-            TournamentStore.state.tournament = generated.tournament;
-            TournamentStore.state.seed = generated.seed;
-            TournamentStore.state.teams = generated.teams;
-            TournamentStore.state.maleTeams = generated.maleTeams;
-            TournamentStore.state.femaleTeams = generated.femaleTeams;
-            TournamentStore.state.matches = generated.matches;
-          }
+          TournamentStore.state.tournament = generated.tournament;
+          TournamentStore.state.seed = generated.seed;
+          TournamentStore.state.teams = generated.teams;
+          TournamentStore.state.maleTeams = generated.maleTeams;
+          TournamentStore.state.femaleTeams = [];
+          TournamentStore.state.matches = generated.matches;
 
           TournamentStore.state.lastConfirmedSummary = null;
           TournamentStore.save();
@@ -1178,9 +1099,7 @@
         }
       };
 
-      document.getElementById('drawSeedsAndGenerateBtn')?.addEventListener('click', () => executeDraw('ALL'));
-      document.getElementById('drawMaleOnlyBtn')?.addEventListener('click', () => executeDraw('MALE_ONLY'));
-      document.getElementById('drawFemaleOnlyBtn')?.addEventListener('click', () => executeDraw('FEMALE_ONLY'));
+      document.getElementById('drawSeedsAndGenerateBtn')?.addEventListener('click', () => executeDraw());
 
       document.getElementById('copyStudentLinkBtn')?.addEventListener('click', () => {
         const studentUrl = new URL(window.location.href);
@@ -1468,35 +1387,21 @@
       if (drawSummaryEl) {
         const matches = TournamentStore.state.matches || [];
         const maleR1 = matches.filter(m => m.division === '남자부' && m.roundNumber === 1 && m.teamAId && m.teamBId);
-        const femaleR1 = matches.filter(m => m.division === '여자부' && m.roundNumber === 1 && m.teamAId && m.teamBId);
 
-        if (maleR1.length === 0 && femaleR1.length === 0) {
+        if (maleR1.length === 0) {
           drawSummaryEl.innerHTML = `
             <div class="empty-draw-msg">
               <strong>🎲 대진 추첨 대기 중</strong><br>
-              구글시트에 남자부 8팀, 여자부 4팀 신청이 완료되면 위 추첨 버튼이 활성화되며, 추첨 시 남자부 8강(4경기)·여자부 4강(2경기) 대진 결과가 여기에 표시됩니다.
+              구글시트에 남자부 8팀 신청이 완료되면 위 추첨 버튼이 활성화되며, 추첨 시 남자부 8강(4경기) 대진 결과가 여기에 표시됩니다.
             </div>
           `;
         } else {
           drawSummaryEl.innerHTML = `
-            <div class="draw-result-columns">
+            <div class="draw-result-columns" style="grid-template-columns: 1fr;">
               <div class="draw-result-group">
-                <div class="draw-group-title male-title">🟦 남자부 8강 대진 추첨 결과 (8팀)</div>
+                <div class="draw-group-title male-title">🟦 남자부 8강 대진 추첨 결과 (8팀 · 4경기)</div>
                 <ul class="draw-matchup-list">
                   ${maleR1.map(m => `
-                    <li>
-                      <span class="dm-label">${m.matchLabel}</span>
-                      <strong>${TournamentStore.getTeamName(m.teamAId)}</strong>
-                      <span class="dm-vs">VS</span>
-                      <strong>${TournamentStore.getTeamName(m.teamBId)}</strong>
-                    </li>
-                  `).join('')}
-                </ul>
-              </div>
-              <div class="draw-result-group">
-                <div class="draw-group-title female-title">🟥 여자부 4강 대진 추첨 결과 (4팀)</div>
-                <ul class="draw-matchup-list">
-                  ${femaleR1.map(m => `
                     <li>
                       <span class="dm-label">${m.matchLabel}</span>
                       <strong>${TournamentStore.getTeamName(m.teamAId)}</strong>
@@ -1544,22 +1449,16 @@
 
       if (seedBadge) {
         seedBadge.textContent = TournamentStore.state.seed
-          ? `추첨 코드: ${TournamentStore.state.seed.seedValue} (남자부 8팀 · 여자부 4팀)`
-          : '대진 추첨 대기 중 (남자부 8강 · 여자부 4강)';
+          ? `추첨 코드: ${TournamentStore.state.seed.seedValue} (남자부 8팀)`
+          : '대진 추첨 대기 중 (남자부 8강 토너먼트)';
       }
 
       const maleMatches = matches.filter(m => m.division === '남자부');
-      const femaleMatches = matches.filter(m => m.division === '여자부');
 
       const maleRounds = [
-        { roundNumber: 1, title: '남자부 8강 (1라운드 · 4경기)', subtitle: '남자 8팀 대진 · 승자 남자부 4강 진출' },
-        { roundNumber: 2, title: '남자부 4강 (준결승 · 2경기)', subtitle: '8강 승자 대결 · 승자 결승 진출' },
-        { roundNumber: 3, title: '남자부 결승전 (최종 1경기)', subtitle: '남자부 최종 우승팀 결정전' }
-      ];
-
-      const femaleRounds = [
-        { roundNumber: 1, title: '여자부 4강 (1라운드 · 2경기)', subtitle: '여자 4팀 대진 · 승자 여자부 결승 진출' },
-        { roundNumber: 2, title: '여자부 결승전 (최종 1경기)', subtitle: '여자부 최종 우승팀 결정전' }
+        { roundNumber: 1, title: '남자부 8강 (4경기 · 전후반 7:30)', subtitle: '하프타임 1분 · 승자 4강 진출' },
+        { roundNumber: 2, title: '남자부 4강 (2경기 · 전후반 7:30)', subtitle: '하프타임 1분 · 승자 결승 진출' },
+        { roundNumber: 3, title: '남자부 결승전 (1경기 · 전후반 15:00)', subtitle: '총 30분 · 하프타임 2분 30초' }
       ];
 
       const maleColsHtml = maleRounds.map(r => {
@@ -1577,28 +1476,11 @@
         `;
       }).join('');
 
-      const femaleColsHtml = femaleRounds.map(r => {
-        const rMatches = femaleMatches.filter(m => m.roundNumber === r.roundNumber);
-        return `
-          <div class="bracket-round-col female-round-col">
-            <div class="bracket-round-header">
-              <h4>${r.title}</h4>
-              <span>${r.subtitle}</span>
-            </div>
-            <div class="bracket-matches-list">
-              ${rMatches.map(m => this.createMatchCardHtml(m)).join('')}
-            </div>
-          </div>
-        `;
-      }).join('');
-
       const maleFinal = maleMatches.find(m => m.matchId === 'M_M7');
-      const femaleFinal = femaleMatches.find(m => m.matchId === 'M_F3');
       const maleChamp = maleFinal && maleFinal.winnerTeamId ? `🏆 남자부 우승: ${TournamentStore.getTeamName(maleFinal.winnerTeamId)}` : (TournamentStore.state.seed ? '경기 진행 중' : '대진 추첨 대기');
-      const femaleChamp = femaleFinal && femaleFinal.winnerTeamId ? `🏆 여자부 우승: ${TournamentStore.getTeamName(femaleFinal.winnerTeamId)}` : (TournamentStore.state.seed ? '경기 진행 중' : '대진 추첨 대기');
 
       container.innerHTML = `
-        <!-- 1. 남자부 토너먼트 대진표 (8팀) -->
+        <!-- 남자부 토너먼트 대진표 (8팀 · 8강 → 4강 → 결승) -->
         <div class="division-bracket-block male-bracket-block">
           <div class="division-bracket-banner male-banner">
             <div>
@@ -1609,20 +1491,6 @@
           </div>
           <div class="bracket-three-columns-grid">
             ${maleColsHtml}
-          </div>
-        </div>
-
-        <!-- 2. 여자부 토너먼트 대진표 (4팀) -->
-        <div class="division-bracket-block female-bracket-block">
-          <div class="division-bracket-banner female-banner">
-            <div>
-              <span class="div-badge female-badge">WOMEN'S DIVISION (4 TEAMS)</span>
-              <h3>🟥 여자부 토너먼트 대진표 (4강 → 결승)</h3>
-            </div>
-            <span class="div-champ-status">${femaleChamp}</span>
-          </div>
-          <div class="bracket-two-columns-grid">
-            ${femaleColsHtml}
           </div>
         </div>
       `;
@@ -1675,15 +1543,20 @@
         `;
       } else if (isReady) {
         advancementFooterHtml = `
-          <div class="match-confirm-action-bar">
+          <div class="match-confirm-action-bar" style="flex-wrap: wrap; gap: 0.4rem;">
             <div class="inline-score-inputs">
               <input type="number" id="scoreA_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${m.scoreA || 0}" aria-label="${teamAName} 점수">
               <span>:</span>
               <input type="number" id="scoreB_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${m.scoreB || 0}" aria-label="${teamBName} 점수">
             </div>
-            <button type="button" class="btn-card-confirm" data-confirm-match-id="${m.matchId}">
-              🏁 경기 종료 확정
-            </button>
+            <div style="display:flex; gap:0.35rem; align-items:center;">
+              <a href="match.html?matchId=${m.matchId}" target="_blank" class="btn-chip" style="text-decoration:none; font-weight:700; color:#1d4ed8; border-color:#bfdbfe; background:#eff6ff;" title="경기 기록 운영원 앱에서 이 경기 바로 운영">
+                ⚽ 경기 운영 ↗
+              </a>
+              <button type="button" class="btn-card-confirm" data-confirm-match-id="${m.matchId}">
+                🏁 경기 종료 확정
+              </button>
+            </div>
           </div>
         `;
       } else {
@@ -1737,7 +1610,7 @@
       const waitingCount = matches.length - confirmedCount - inProgressCount;
 
       if (summaryStats) {
-        summaryStats.textContent = `전체 ${matches.length}경기 (남자부 7경기 + 여자부 3경기) 중 확정 ${confirmedCount} / 진행 ${inProgressCount} / 대기 ${waitingCount}`;
+        summaryStats.textContent = `남자부 전체 ${matches.length}경기 중 확정 ${confirmedCount} / 진행 ${inProgressCount} / 대기 ${waitingCount}`;
       }
 
       tbody.innerHTML = matches.map(m => {
@@ -1794,7 +1667,7 @@
         body.innerHTML = `
           <div class="policy-doc-content">
             <h4>1. 처리 목적</h4>
-            <p>풋살대회 신청 팀(남자부 8팀, 여자부 4팀) 정리, 대진 추첨 및 경기 결과 확정을 목적으로 합니다.</p>
+            <p>풋살대회 남자부 신청 팀(8팀) 정리, 대진 추첨 및 경기 결과 확정을 목적으로 합니다.</p>
             <h4>2. 처리 항목 및 화면 노출 원칙</h4>
             <p>구글시트에 이름·학번이 있더라도 화면에는 오직 <strong>팀명</strong>만 노출합니다.</p>
             <h4>3. 보유 기간 및 책임자</h4>
@@ -1839,32 +1712,29 @@
         const invalidCheck = SheetSyncModule.extractAndValidateTeams(SheetSyncModule.SAMPLE_INVALID_ROWS);
         const test1Pass = validCheck.isValid === true &&
           validCheck.maleCount === 8 &&
-          validCheck.femaleCount === 4 &&
           invalidCheck.isValid === false &&
-          invalidCheck.message.includes('남자 8팀, 여자 4팀이 필요합니다. 현재 남/여 팀 수: 남 7, 여 3');
+          invalidCheck.message.includes('남자부 8팀이 필요합니다. 현재 신청 팀 수: 남 7팀');
 
         results.push({
-          name: '1) 팀 검증 테스트 (남자부 8팀, 여자부 4팀 정리 및 검증)',
+          name: '1) 팀 검증 테스트 (남자부 8팀 정리 및 검증)',
           passed: test1Pass,
           detail: test1Pass
-            ? `정상 데이터(남8, 여4) 통과 및 부족 데이터("${invalidCheck.message}") 오류 차단 확인`
+            ? `정상 데이터(남자부 8팀) 통과 및 부족 데이터("${invalidCheck.message}") 오류 차단 확인`
             : '팀 수 검증 실패'
         });
 
         const gen = BracketGeneratorModule.generateTournament(validCheck.teams, 'TEST-SEED-2026');
         const maleR1Teams = gen.matches.filter(m => m.division === '남자부' && m.roundNumber === 1).flatMap(m => [m.teamAId, m.teamBId]);
-        const femaleR1Teams = gen.matches.filter(m => m.division === '여자부' && m.roundNumber === 1).flatMap(m => [m.teamAId, m.teamBId]);
-        const uniqueTeams = new Set([...maleR1Teams, ...femaleR1Teams].filter(Boolean));
+        const uniqueTeams = new Set(maleR1Teams.filter(Boolean));
         const test2Pass = gen.maleTeams.length === 8 &&
-          gen.femaleTeams.length === 4 &&
-          uniqueTeams.size === 12 &&
-          gen.matches.length === 10;
+          uniqueTeams.size === 8 &&
+          gen.matches.length === 7;
 
         results.push({
-          name: '2) 대진 생성 테스트 (남자부 8강[7경기] + 여자부 4강[3경기] 분리 생성 및 12팀 누락 없음)',
+          name: '2) 대진 생성 테스트 (남자부 8강[7경기] 생성 및 8팀 누락 없음)',
           passed: test2Pass,
           detail: test2Pass
-            ? `남자부 8팀(7경기) + 여자부 4팀(3경기) = 고유 ${uniqueTeams.size}팀 전원 누락 없이 배정 완료`
+            ? `남자부 8팀(총 7경기) 고유 ${uniqueTeams.size}팀 전원 누락 없이 배정 완료`
             : '대진 연결 누락 발생'
         });
 
