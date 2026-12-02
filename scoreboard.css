@@ -587,14 +587,16 @@ html, body {
 
 .broadcast-player-card {
   flex: 1;
-  min-height: 70px;
+  min-height: 76px;
   background: var(--panel-card-bg);
-  border: 1px solid rgba(255, 255, 255, 0.07);
+  border: 1px solid rgba(255, 255, 255, 0.08);
   border-radius: var(--radius-sm);
-  padding: 6px 9px;
+  padding: 10px 11px;
   display: flex;
-  align-items: center;
-  gap: 9px;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 8px;
   position: relative;
   transition: transform 0.2s ease, border-color 0.2s ease;
 }
@@ -605,7 +607,6 @@ html, body {
 
 .team-2-panel .broadcast-player-card {
   border-right: 3px solid var(--team-2-orange);
-  flex-direction: row-reverse;
 }
 
 .broadcast-player-card.is-ejected {
@@ -614,23 +615,36 @@ html, body {
   opacity: 0.75;
 }
 
-.player-jersey-box {
-  width: 36px;
-  height: 36px;
-  background: linear-gradient(135deg, #1e293b, #0f172a);
-  border: 1.5px solid rgba(255, 255, 255, 0.22);
-  border-radius: var(--radius-xs);
+.player-card-head {
   display: flex;
-  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  min-width: 0;
+}
+
+.team-2-panel .player-card-head {
+  flex-direction: row-reverse;
+  text-align: right;
+}
+
+.player-jersey-box {
+  width: 28px;
+  height: 28px;
+  background: linear-gradient(135deg, #1e293b, #0f172a);
+  border: 1.5px solid rgba(255, 255, 255, 0.25);
+  border-radius: 5px;
+  display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 8px rgba(0, 0, 0, 0.45);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.4);
   flex-shrink: 0;
 }
 
 .jersey-num {
   font-family: var(--font-display);
-  font-size: 16px;
+  font-size: 14px;
   font-weight: 900;
   color: #ffffff;
   line-height: 1;
@@ -640,25 +654,12 @@ html, body {
   display: none;
 }
 
-.player-details-col {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  gap: 3px;
-  min-width: 0;
-}
-
-.team-2-panel .player-details-col {
-  align-items: flex-end;
-  text-align: right;
-}
-
 .player-name-row {
+  flex: 1;
   display: flex;
   align-items: baseline;
   gap: 4px;
-  max-width: 100%;
+  min-width: 0;
 }
 
 .team-2-panel .player-name-row {
@@ -666,27 +667,30 @@ html, body {
 }
 
 .p-name {
-  font-size: 14.5px;
-  font-weight: 800;
+  font-size: 19px;
+  font-weight: 900;
   color: #ffffff;
   letter-spacing: -0.02em;
+  line-height: 1.15;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 
 .p-student-id {
-  font-size: 10.5px;
-  color: #64748b;
+  font-size: 11px;
+  color: #94a3b8;
   font-weight: 600;
   flex-shrink: 0;
 }
 
-/* 활약상 뱃지 행 */
+/* 활약상 뱃지 영역 (이름 아래 넓은 기록 공간) */
 .player-achievements-row {
+  flex: 1;
   display: flex;
-  align-items: center;
-  gap: 4px;
+  align-items: flex-start;
+  align-content: flex-start;
+  gap: 6px;
   flex-wrap: wrap;
 }
 
@@ -697,10 +701,10 @@ html, body {
 .stat-chip {
   display: inline-flex;
   align-items: center;
-  gap: 3px;
-  padding: 1px 5px;
-  border-radius: 4px;
-  font-size: 10px;
+  gap: 4px;
+  padding: 3px 8px;
+  border-radius: 6px;
+  font-size: 13px;
   font-weight: 800;
   font-family: var(--font-display);
 }

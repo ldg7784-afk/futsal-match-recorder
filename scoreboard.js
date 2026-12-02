@@ -486,17 +486,17 @@
 
     return `
       <div class="broadcast-player-card ${isEjected ? 'is-ejected' : ''}">
-        <div class="player-jersey-box">
-          <span class="jersey-num">#${p.number}</span>
-        </div>
-        <div class="player-details-col">
+        <div class="player-card-head">
+          <div class="player-jersey-box">
+            <span class="jersey-num">#${p.number}</span>
+          </div>
           <div class="player-name-row">
             <span class="p-name">${p.name}</span>
             ${hasRealStudentNum ? `<span class="p-student-id">(${p.studentNum})</span>` : ''}
           </div>
-          <div class="player-achievements-row">
-            ${chips.length > 0 ? chips.join('') : '<span style="font-size:10px; color:#475569;">출전 중</span>'}
-          </div>
+        </div>
+        <div class="player-achievements-row">
+          ${chips.length > 0 ? chips.join('') : ''}
         </div>
       </div>
     `;

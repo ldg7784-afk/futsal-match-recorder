@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700;800&family=Teko:wght@600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="scoreboard.css?v=3">
+  <link rel="stylesheet" href="scoreboard.css?v=4">
 </head>
 
 <body>
@@ -116,21 +116,6 @@
           <div class="players-card-container" id="team1ProfileList">
             <!-- JS 렌더링 -->
           </div>
-
-          <!-- 팀 파울 인디케이터 (풋살 5파울 누적 시 제2PK) -->
-          <div class="team-foul-strip">
-            <div class="foul-label-wrap">
-              <span class="foul-text">TEAM FOULS (MAX 5)</span>
-              <span class="foul-count-val" id="team1FoulsCount">0 / 5</span>
-            </div>
-            <div class="foul-dots-row" id="team1FoulDots">
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot danger-dot"></span>
-            </div>
-          </div>
         </aside>
 
         <!-- 중앙: 실시간 풋살 코트 택티컬 그래픽 & 방송용 매치 스탯 센터 -->
@@ -217,39 +202,8 @@
           <div class="players-card-container" id="team2ProfileList">
             <!-- JS 렌더링 -->
           </div>
-
-          <!-- 팀 파울 인디케이터 (풋살 5파울 누적 시 제2PK) -->
-          <div class="team-foul-strip align-right-strip">
-            <div class="foul-label-wrap">
-              <span class="foul-text">TEAM FOULS (MAX 5)</span>
-              <span class="foul-count-val" id="team2FoulsCount">0 / 5</span>
-            </div>
-            <div class="foul-dots-row" id="team2FoulDots">
-              <span class="foul-dot danger-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-              <span class="foul-dot"></span>
-            </div>
-          </div>
         </aside>
       </main>
-
-      <!-- 하단: 브로드캐스트 공식 득점자 & 어시스트 피드 티커 바 -->
-      <footer class="bottom-broadcast-ticker">
-        <div class="ticker-badge">
-          <span class="ticker-live-icon">⚽</span>
-          <span class="ticker-title-text">GOAL & ASSIST FEED</span>
-        </div>
-        <div class="ticker-content-track">
-          <div class="ticker-items-scroller" id="sbScorersList">
-            현재 등록된 득점이 없습니다.
-          </div>
-        </div>
-        <div class="ticker-side-brand">
-          <span>EA SPORTS FC STYLE GRAPHICS</span>
-        </div>
-      </footer>
 
       <!-- =========================================================================
            [이벤트 오버레이 1] 득점 발생 시 EA FC / EPL 스타일 GOAL ALERT 오버레이
@@ -425,7 +379,7 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="scoreboard.js?v=5"></script>
+  <script src="scoreboard.js?v=6"></script>
 </body>
 
 </html>
