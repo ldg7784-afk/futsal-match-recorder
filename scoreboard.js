@@ -669,5 +669,189 @@
         document.getElementById('matchEndedModal').classList.add('hidden');
       });
     }
+
+    // 9. 학교폭력예방 문구 실시간 라이브 피드 (구글시트 연동 -> 축구장 위 착착 올라오는 스택)
+    SloganWallModule.init();
   });
+
+  // =========================================================================
+  // 11. 학교폭력예방 문구 실시간 라이브 보드 모듈 (SloganWallModule)
+  //     시트: https://docs.google.com/spreadsheets/d/1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM/edit?usp=sharing
+  // =========================================================================
+  const SloganWallModule = {
+    SHEET_ID: '1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM',
+    VISIBLE_MAX: 5,
+    POLL_MS: 4000,
+    CYCLE_MS: 3800,
+
+    entries: [],
+    seenKeys: new Set(),
+    hasLoadedOnce: false,
+    windowEndIndex: 0,      // 현재 화면 맨 아래에 표시할 인덱스 (1-based slice end)
+    lastNewArrivalAt: 0,    // 새 문구 도착 시 최신 항목을 잠시 고정 노출
+    freshKeys: new Set(),   // 방금 도착해 NEW 강조할 키들
+    isFetching: false,
+
+    init() {
+      this.render();
+      this.fetchLatest();
+      setInterval(() => {
+        if (!document.hidden) this.fetchLatest();
+      }, this.POLL_MS);
+
+      // 문구가 5개를 초과하면 3.8초마다 1칸씩 아래에서 위로 착착 순환
+      setInterval(() => {
+        if (document.hidden) return;
+        if (this.entries.length <= this.VISIBLE_MAX) return;
+        // 새 문구가 막 들어온 직후 10초 동안은 최신 문구를 유지
+        if (Date.now() - this.lastNewArrivalAt < 10000) return;
+
+        this.windowEndIndex++;
+        if (this.windowEndIndex > this.entries.length) {
+          this.windowEndIndex = this.VISIBLE_MAX;
+        }
+        this.render(true);
+      }, this.CYCLE_MS);
+    },
+
+    escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+
+    extractField(row, candidates) {
+      const keys = Object.keys(row || {});
+      for (const c of candidates) {
+        const exact = keys.find(k => k.trim() === c);
+        if (exact && String(row[exact] || '').trim()) return String(row[exact]).trim();
+      }
+      for (const c of candidates) {
+        const normC = c.replace(/\s+/g, '');
+        const partial = keys.find(k => k.replace(/\s+/g, '').includes(normC));
+        if (partial && String(row[partial] || '').trim()) return String(row[partial]).trim();
+      }
+      return '';
+    },
+
+    async fetchLatest() {
+      if (this.isFetching) return;
+      this.isFetching = true;
+      try {
+        const res = await fetch(`/api/sheet?sheetId=${encodeURIComponent(this.SHEET_ID)}&t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json || !json.success || !Array.isArray(json.rows)) return;
+
+        const parsed = [];
+        json.rows.forEach((row, idx) => {
+          const studentId = this.extractField(row, ['학번', '반번호', '번호']);
+          const name = this.extractField(row, ['이름', '성명', '학생이름']);
+          const text = this.extractField(row, ['학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구', '슬로건', '한마디']);
+          if (!text && !name) return;
+          if (!text) return; // 문구가 비어있는 미완성 행은 제외
+
+          const key = `${idx}_${studentId}_${name}_${text}`;
+          parsed.push({
+            key,
+            index: idx,
+            studentId,
+            name,
+            text,
+            tone: idx % 4
+          });
+        });
+
+        let hasNew = false;
+        const newlyAddedKeys = [];
+
+        parsed.forEach(item => {
+          if (!this.seenKeys.has(item.key)) {
+            this.seenKeys.add(item.key);
+            if (this.hasLoadedOnce) {
+              hasNew = true;
+              newlyAddedKeys.push(item.key);
+            }
+          }
+        });
+
+        const countChanged = parsed.length !== this.entries.length;
+        const contentChanged = countChanged || parsed.some((item, i) => !this.entries[i] || this.entries[i].key !== item.key);
+
+        this.entries = parsed;
+
+        if (!this.hasLoadedOnce) {
+          this.hasLoadedOnce = true;
+          this.windowEndIndex = this.entries.length;
+          this.render(false);
+        } else if (hasNew) {
+          this.lastNewArrivalAt = Date.now();
+          this.windowEndIndex = this.entries.length;
+          newlyAddedKeys.forEach(k => this.freshKeys.add(k));
+          this.render(true);
+          // 8초 뒤 NEW 강조 자동 해제
+          setTimeout(() => {
+            newlyAddedKeys.forEach(k => this.freshKeys.delete(k));
+            this.render(false);
+          }, 8000);
+        } else if (contentChanged) {
+          this.windowEndIndex = Math.min(this.entries.length, Math.max(this.windowEndIndex, this.VISIBLE_MAX));
+          this.render(false);
+        }
+      } catch (_) {
+        // 일시적 네트워크 오류 무시 후 다음 4초 폴링에서 자동 복구
+      } finally {
+        this.isFetching = false;
+      }
+    },
+
+    render(animateBottom = false) {
+      const feedEl = document.getElementById('pitchSloganFeed');
+      const countEl = document.getElementById('sloganCountPill');
+      if (!feedEl) return;
+
+      const total = this.entries.length;
+      if (countEl) {
+        countEl.textContent = total > 0 ? `✨ ${total}명 참여 중` : 'QR 스캔 참여 대기 중';
+      }
+
+      if (total === 0) {
+        feedEl.innerHTML = `
+          <div class="slogan-empty-card">
+            <div class="slogan-empty-title">🛡️ 학교폭력예방 한마디를 남겨주세요!</div>
+            <div class="slogan-empty-sub">
+              오른쪽 아래 <strong>QR코드</strong>를 스캔해 <strong>학번 · 이름 · 예방문구</strong>를 적으면<br>
+              이 축구장 화면에 실시간으로 바로 올라옵니다 ✨
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      const end = Math.min(total, Math.max(this.windowEndIndex || total, Math.min(total, this.VISIBLE_MAX)));
+      const start = Math.max(0, end - this.VISIBLE_MAX);
+      const visibleItems = this.entries.slice(start, end);
+
+      feedEl.innerHTML = visibleItems.map((item, idx) => {
+        const isLast = idx === visibleItems.length - 1;
+        const isFresh = this.freshKeys.has(item.key);
+        const authorLabel = [item.studentId, item.name].filter(Boolean).join(' ') || '청담고 학생';
+        const enteringClass = (animateBottom && isLast) || isFresh ? 'is-entering' : '';
+
+        return `
+          <div class="slogan-feed-card tone-${item.tone} ${isFresh ? 'is-new' : ''} ${enteringClass}">
+            <span class="slogan-author-badge">${this.escapeHtml(authorLabel)}</span>
+            <span class="slogan-message-text">“${this.escapeHtml(item.text)}”</span>
+            ${isFresh ? '<span class="slogan-new-tag">NEW</span>' : ''}
+          </div>
+        `;
+      }).join('');
+    }
+  };
 })();

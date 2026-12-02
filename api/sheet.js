@@ -124,9 +124,14 @@ module.exports = async function handler(req, res) {
     return res.status(405).json({ error: 'Method not allowed' });
   }
 
-  const sheetId = (req.query && req.query.sheetId) ? String(req.query.sheetId).replace(/[^a-zA-Z0-9-_]/g, '') : DEFAULT_SHEET_ID;
-  const gid = (req.query && req.query.gid) ? String(req.query.gid).replace(/[^0-9]/g, '') : DEFAULT_GID;
-  const csvUrl = `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`;
+  const customSheetId = (req.query && req.query.sheetId) ? String(req.query.sheetId).replace(/[^a-zA-Z0-9-_]/g, '') : '';
+  const customGid = (req.query && req.query.gid !== undefined && req.query.gid !== '') ? String(req.query.gid).replace(/[^0-9]/g, '') : '';
+
+  const sheetId = customSheetId || DEFAULT_SHEET_ID;
+  const gid = customSheetId ? customGid : (customGid || DEFAULT_GID);
+  const csvUrl = gid
+    ? `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`
+    : `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
 
   try {
     const result = await fetchFollowRedirects(csvUrl);

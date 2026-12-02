@@ -11,7 +11,7 @@
   <link
     href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=Rajdhani:wght@600;700;800&family=Teko:wght@600;700&display=swap"
     rel="stylesheet">
-  <link rel="stylesheet" href="scoreboard.css?v=5">
+  <link rel="stylesheet" href="scoreboard.css?v=6">
 </head>
 
 <body>
@@ -139,6 +139,30 @@
             <div class="court-penalty-d penalty-right">
               <div class="penalty-spot-d spot-r"></div>
               <div class="second-penalty-spot spot-r2" title="제2PK 스팟 (10m)"></div>
+            </div>
+
+            <!-- 학교폭력예방 문구 실시간 라이브 보드 (위->아래에서 착착 올라오는 스택) -->
+            <div class="pitch-slogan-stage">
+              <div class="pitch-slogan-header">
+                <div class="slogan-header-left">
+                  <span class="slogan-live-dot"></span>
+                  <span class="slogan-header-title">🛡️ 학교폭력예방 한마디 · LIVE</span>
+                </div>
+                <span class="slogan-count-pill" id="sloganCountPill">실시간 연동 중</span>
+              </div>
+
+              <div class="pitch-slogan-feed" id="pitchSloganFeed">
+                <!-- JS 렌더링 (학번 · 이름 · 예방문구 실시간 스택) -->
+              </div>
+            </div>
+
+            <!-- 축구장 오른쪽 아래 참여 QR코드 위젯 -->
+            <div class="pitch-qr-widget">
+              <div class="pitch-qr-header">📱 예방문구 참여</div>
+              <div class="pitch-qr-img-wrap">
+                <img src="slogan_sheet_qr.png" alt="학교폭력예방 문구 참여 QR코드">
+              </div>
+              <div class="pitch-qr-footer">스캔하고 바로 작성!</div>
             </div>
           </div>
 
@@ -344,7 +368,7 @@
   </div>
 
   <script src="futsal-sync.js?v=2"></script>
-  <script src="scoreboard.js?v=8"></script>
+  <script src="scoreboard.js?v=9"></script>
 </body>
 
 </html>
