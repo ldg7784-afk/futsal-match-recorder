@@ -577,7 +577,6 @@
               window.FutsalCloudSync.pushNow('possession', resetPoss)
             ]);
           }
-          renderPossessionBar();
         }
       });
     },
@@ -1071,36 +1070,8 @@
 
       document.getElementById('team1PlayersList').innerHTML = team1Players.map(p => this.createPlayerRowHtml(p)).join('');
       document.getElementById('team2PlayersList').innerHTML = team2Players.map(p => this.createPlayerRowHtml(p)).join('');
-
-      renderPossessionBar();
     }
   };
-
-  // 운영판 실시간 볼 점유율 렌더러
-  function renderPossessionBar() {
-    const raw = localStorage.getItem(POSSESSION_STORAGE_KEY);
-    const t1Elem = document.getElementById('matchPossTeam1Val');
-    const t2Elem = document.getElementById('matchPossTeam2Val');
-    const b1Elem = document.getElementById('matchPossTeam1Bar');
-    const b2Elem = document.getElementById('matchPossTeam2Bar');
-    if (!t1Elem || !t2Elem || !b1Elem || !b2Elem) return;
-
-    let pct1 = 50, pct2 = 50;
-    if (raw) {
-      try {
-        const poss = JSON.parse(raw);
-        const sum = (poss.team1Ms || 0) + (poss.team2Ms || 0);
-        if (sum > 0) {
-          pct1 = Math.round(((poss.team1Ms || 0) / sum) * 100);
-          pct2 = 100 - pct1;
-        }
-      } catch (_) {}
-    }
-    t1Elem.textContent = `${State.team1Name} ${pct1}%`;
-    t2Elem.textContent = `${pct2}% ${State.team2Name}`;
-    b1Elem.style.width = `${pct1}%`;
-    b2Elem.style.width = `${pct2}%`;
-  }
 
   // 초기 로드
   document.addEventListener('DOMContentLoaded', () => {
@@ -1111,7 +1082,6 @@
     TimerModule.init();
     OperatorManager.init();
     renderMatchSelector();
-    renderPossessionBar();
 
     // URL 파라미터 (?matchId=M_M1 등)가 지정된 경우 해당 경기로 바로 전환
     const urlParams = new URLSearchParams(window.location.search);
@@ -1126,9 +1096,7 @@
     // 1. 동일 기기 브로드캐스트 수신
     SyncBus.listen((msg) => {
       if (!msg) return;
-      if (msg.type === 'POSSESSION_UPDATE') {
-        renderPossessionBar();
-      } else if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'MATCH_CONFIRMED_EVENT') {
+      if (msg.type === 'TOURNAMENT_UPDATE' || msg.type === 'MATCH_CONFIRMED_EVENT') {
         TournamentBridge.load();
         renderMatchSelector();
       }
@@ -1144,18 +1112,13 @@
           TimerModule.syncFromRemote();
           renderMatchSelector();
         }
-      } else if (e.key === POSSESSION_STORAGE_KEY) {
-        renderPossessionBar();
       } else if (e.key === TOURNAMENT_STORAGE_KEY) {
         TournamentBridge.load();
         renderMatchSelector();
       }
     });
 
-    // 3. 200ms 인터벌 점유율 갱신
-    setInterval(renderPossessionBar, 200);
-
-    // 4. 크로스 디바이스 클라우드 실시간 동기화
+    // 3. 크로스 디바이스 클라우드 실시간 동기화
     if (window.FutsalCloudSync) {
       window.FutsalCloudSync.init({
         role: 'match',
@@ -1165,9 +1128,6 @@
           OperatorManager.render();
           TimerModule.syncFromRemote();
           renderMatchSelector();
-        },
-        onPossessionUpdate() {
-          renderPossessionBar();
         },
         onTournamentUpdate() {
           TournamentBridge.load();
