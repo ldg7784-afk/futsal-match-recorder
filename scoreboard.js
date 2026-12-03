@@ -710,14 +710,14 @@
     // 1168x640 축구장 4행×2열 8개 비겹침 슬롯 (px 기준, 1~2행은 우측 상단 QR 좌측 배치)
     // 채워질 때 코트 전역으로 자연스럽게 퍼지도록 배치 순서 구성
     SLOTS: [
-      { x: 26,  y: 26,  maxW: 432 }, // 0: 1행 좌
+      { x: 26, y: 26, maxW: 432 }, // 0: 1행 좌
       { x: 596, y: 330, maxW: 546 }, // 1: 3행 우 (QR 아래)
       { x: 478, y: 174, maxW: 432 }, // 2: 2행 중
-      { x: 26,  y: 482, maxW: 546 }, // 3: 4행 좌
-      { x: 478, y: 26,  maxW: 432 }, // 4: 1행 중
-      { x: 26,  y: 330, maxW: 546 }, // 5: 3행 좌
+      { x: 26, y: 482, maxW: 546 }, // 3: 4행 좌
+      { x: 478, y: 26, maxW: 432 }, // 4: 1행 중
+      { x: 26, y: 330, maxW: 546 }, // 5: 3행 좌
       { x: 596, y: 482, maxW: 546 }, // 6: 4행 우
-      { x: 26,  y: 174, maxW: 432 }  // 7: 2행 좌
+      { x: 26, y: 174, maxW: 432 }  // 7: 2행 좌
     ],
     QR_ORIGIN: { x: 1036, y: 160 },
 
@@ -790,41 +790,21 @@
       if (this.isFetching) return;
       this.isFetching = true;
       try {
-        const [sheetResult, webApiResult] = await Promise.allSettled([
-          fetch(`/api/sheet?sheetId=${encodeURIComponent(this.SHEET_ID)}&t=${Date.now()}`, {
-            method: 'GET',
-            cache: 'no-store'
-          }).then(r => (r.ok ? r.json() : null)),
-          fetch(`/api/slogans?t=${Date.now()}`, {
-            method: 'GET',
-            cache: 'no-store'
-          }).then(r => (r.ok ? r.json() : null))
-        ]);
+        const res = await fetch(`/api/slogans?t=${Date.now()}`, {
+          method: 'GET',
+          cache: 'no-store'
+        });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json || !json.success || !Array.isArray(json.items)) return;
 
-        const combinedRows = [];
-        const sheetOk = sheetResult.status === 'fulfilled' && sheetResult.value && sheetResult.value.success && Array.isArray(sheetResult.value.rows);
-        const webOk = webApiResult.status === 'fulfilled' && webApiResult.value && webApiResult.value.success && Array.isArray(webApiResult.value.items);
-        if (!sheetOk && !webOk) return;
+        const rows = json.items.map(it => ({
+          학번: it.studentId || '',
+          이름: it.name || '',
+          학교폭력예방문구: it.text || ''
+        }));
 
-        if (sheetOk) {
-          combinedRows.push(...sheetResult.value.rows);
-        }
-        if (webOk) {
-          const nowMs = Date.now();
-          webApiResult.value.items.forEach(it => {
-            // 구글시트에 이미 저장된 항목은 20초 유예 후 구글시트를 단일 원본으로 사용 (시트에서 삭제하면 전광판에서도 즉시 삭제됨)
-            const isGracePeriod = it.ts && (nowMs - it.ts < 20000);
-            if (!it.syncedToSheet || isGracePeriod) {
-              combinedRows.push({
-                학번: it.studentId || '',
-                이름: it.name || '',
-                학교폭력예방문구: it.text || ''
-              });
-            }
-          });
-        }
-
-        this.ingest(combinedRows);
+        this.ingest(rows);
       } catch (_) {
         // 일시적 네트워크 오류는 다음 폴링에서 자동 복구
       } finally {

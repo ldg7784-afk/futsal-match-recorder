@@ -114,45 +114,25 @@
 
   async function loadRecentSlogans() {
     try {
-      const [apiRes, sheetRes] = await Promise.allSettled([
-        fetch(`/api/slogans?t=${Date.now()}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null)),
-        fetch(`/api/sheet?sheetId=${encodeURIComponent(SHEET_ID)}&t=${Date.now()}`, { cache: 'no-store' }).then(r => (r.ok ? r.json() : null))
-      ]);
+      const res = await fetch(`/api/slogans?t=${Date.now()}`, { cache: 'no-store' });
+      if (!res.ok) return;
+      const json = await res.json();
+      if (!json || !json.success || !Array.isArray(json.items)) return;
 
       const merged = [];
       const seen = new Set();
 
-      const addItem = (studentId, name, text) => {
-        const s = String(studentId || '').trim();
-        const n = String(name || '').trim();
-        const t = String(text || '').trim();
+      json.items.forEach(it => {
+        const s = String(it.studentId || '').trim();
+        const n = String(it.name || '').trim();
+        const t = String(it.text || '').trim();
         if (!t) return;
         if (HEADER_PLACEHOLDERS.has(t) || HEADER_PLACEHOLDERS.has(s) || HEADER_PLACEHOLDERS.has(n)) return;
         const k = normalizeKey({ studentId: s, name: n, text: t });
         if (seen.has(k)) return;
         seen.add(k);
         merged.push({ studentId: s, name: n, text: t });
-      };
-
-      if (sheetRes.status === 'fulfilled' && sheetRes.value && Array.isArray(sheetRes.value.rows)) {
-        sheetRes.value.rows.forEach(row => {
-          addItem(
-            extractField(row, ['학번', '반번호', '번호']),
-            extractField(row, ['이름', '성명', '학생이름']),
-            extractField(row, ['학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구', '슬로건', '한마디'])
-          );
-        });
-      }
-
-      if (apiRes.status === 'fulfilled' && apiRes.value && Array.isArray(apiRes.value.items)) {
-        const nowMs = Date.now();
-        apiRes.value.items.forEach(it => {
-          const isGrace = it.ts && (nowMs - it.ts < 20000);
-          if (!it.syncedToSheet || isGrace) {
-            addItem(it.studentId, it.name, it.text);
-          }
-        });
-      }
+      });
 
       renderRecentList(merged);
     } catch (_) {}
