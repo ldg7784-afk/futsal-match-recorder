@@ -411,6 +411,16 @@
     return rem;
   }
 
+  function setTeamTitle(id, name, midThreshold, longThreshold) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const text = String(name || '').trim();
+    if (el.textContent !== text) el.textContent = text;
+    const len = text.length;
+    el.classList.toggle('is-mid', len >= midThreshold && len < longThreshold);
+    el.classList.toggle('is-long', len >= longThreshold);
+  }
+
   function renderScoreboard() {
     const match = readMatch();
     const poss = readPossession();
@@ -428,10 +438,10 @@
 
     const t1Name = match.team1Name || '1팀 (블루)';
     const t2Name = match.team2Name || '2팀 (오렌지)';
-    setText('sbTeam1Name', t1Name);
-    setText('sbTeam2Name', t2Name);
-    setText('panelT1Name', shortTeamName(t1Name));
-    setText('panelT2Name', shortTeamName(t2Name));
+    setTeamTitle('sbTeam1Name', t1Name, 9, 13);
+    setTeamTitle('sbTeam2Name', t2Name, 9, 13);
+    setTeamTitle('panelT1Name', t1Name, 7, 12);
+    setTeamTitle('panelT2Name', t2Name, 7, 12);
 
     let score1 = 0, score2 = 0, fouls1 = 0, fouls2 = 0;
     const scorers1 = [];
@@ -561,7 +571,9 @@
     if (isEjected) classes.push('is-out');
     if (ScoreboardRuntime.scorerHighlightId && ScoreboardRuntime.scorerHighlightId === p.id) classes.push('is-scorer');
 
-    return `<li class="${classes.join(' ')}"><span class="player-no">${escapeHtml(p.number)}</span><div class="player-text"><p class="player-name">${escapeHtml(p.name)}</p>${sub.length ? `<p class="player-sub">${sub.join('')}</p>` : ''}</div></li>`;
+    const nameStr = String(p.name || '').trim();
+    const isLongName = nameStr.length >= 11;
+    return `<li class="${classes.join(' ')}"><span class="player-no">${escapeHtml(p.number)}</span><div class="player-text"><p class="player-name${isLongName ? ' is-long' : ''}">${escapeHtml(nameStr)}</p>${sub.length ? `<p class="player-sub">${sub.join('')}</p>` : ''}</div></li>`;
   }
 
   // =========================================================================

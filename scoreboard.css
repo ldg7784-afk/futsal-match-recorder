@@ -185,7 +185,7 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 4px;
 }
 
 .bug-side-1 .bug-team {
@@ -196,12 +196,26 @@ body {
 .bug-team-name {
   font-weight: 800;
   font-size: 44px;
-  line-height: 1.05;
+  line-height: 1.08;
   letter-spacing: -0.03em;
-  white-space: nowrap;
+  max-width: 420px;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
-  max-width: 400px;
+}
+
+.bug-team-name.is-mid {
+  font-size: 33px;
+  line-height: 1.14;
+}
+
+.bug-team-name.is-long {
+  font-size: 27px;
+  line-height: 1.18;
 }
 
 .bug-team-role {
@@ -445,13 +459,13 @@ body {
 }
 
 .lineup-head {
-  height: 62px;
+  min-height: 62px;
   flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 0 20px;
+  padding: 10px 16px;
   border-radius: 16px;
 }
 
@@ -472,12 +486,31 @@ body {
 
 .lineup-team {
   font-weight: 800;
-  font-size: 28px;
+  font-size: 25px;
+  line-height: 1.16;
   letter-spacing: -0.03em;
   min-width: 0;
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  text-wrap: balance;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.lineup-team.is-mid {
+  font-size: 19px;
+  line-height: 1.18;
+}
+
+.lineup-team.is-long {
+  font-size: 15.5px;
+  line-height: 1.2;
+}
+
+.lineup-2 .lineup-team {
+  text-align: right;
 }
 
 .lineup-meta {
@@ -551,9 +584,17 @@ body {
   line-height: 1.15;
   letter-spacing: -0.04em;
   font-variant-numeric: tabular-nums;
-  white-space: nowrap;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
   overflow: hidden;
-  text-overflow: ellipsis;
+}
+
+.player-name.is-long {
+  font-size: 20px;
+  line-height: 1.18;
 }
 
 .player-sub {
@@ -838,11 +879,11 @@ body {
 .msg-who {
   font-weight: 700;
   font-size: 14.5px;
+  line-height: 1.25;
   color: #5b616c;
   margin-bottom: 2px;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
 }
 
 .msg-who b {
