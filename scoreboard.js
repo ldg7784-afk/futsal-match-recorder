@@ -703,7 +703,7 @@
   //     - 새 한마디가 없을 때는 지난 한마디를 6초마다 선입선출 순환
   // =========================================================================
   const SloganBoard = {
-    SHEET_ID: '1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM',
+    SHEET_ID: '1IPYqcjEFOInQ1SV8BQDtk9lTliQx5Nm7qGh-yigBX9g',
     POLL_MS: 4000,
     CYCLE_MS: 4200,
     HOLD_AFTER_NEW_MS: 10000,

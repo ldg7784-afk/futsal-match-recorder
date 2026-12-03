@@ -10,7 +10,9 @@ const NTFY_TOPIC = 'cdhs_futsal_live_sync_2026';
 const SLOGAN_BLOB_PATH = 'futsal_slogans_sync.json';
 const MAX_STORED_ITEMS = 500;
 
-// Optional pinned Apps Script Web App URL (or set SLOGAN_SHEET_WEBHOOK_URL in Vercel Environment Variables)
+// Pinned Google Sheet (reading source of truth) & Apps Script Web App URL (writing webhook)
+const DEFAULT_SLOGAN_SHEET_ID = '1IPYqcjEFOInQ1SV8BQDtk9lTliQx5Nm7qGh-yigBX9g';
+const DEFAULT_SLOGAN_SHEET_GID = '0';
 const DEFAULT_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz4xsSbYEIwZQVItM9E4cTvmIV1RlAmXC4QRlzLlXLGKazNajLo6QpiZn0Zyi9GKbYYaw/exec';
 
 let cachedBlobUrl = null;
@@ -169,7 +171,104 @@ async function appendToGoogleSheet(webhookUrl, item) {
   }
 }
 
-// GET live rows from Google Apps Script Web App (supports bidirectional sheet deletion sync)
+function parseCsvMatrix(csvText) {
+  const cleanText = String(csvText || '').replace(/^\uFEFF/, '');
+  const matrix = [];
+  let row = [];
+  let field = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < cleanText.length; i++) {
+    const ch = cleanText[i];
+    const next = cleanText[i + 1];
+    if (inQuotes) {
+      if (ch === '"' && next === '"') { field += '"'; i++; }
+      else if (ch === '"') { inQuotes = false; }
+      else { field += ch; }
+    } else {
+      if (ch === '"') { inQuotes = true; }
+      else if (ch === ',') { row.push(field.trim()); field = ''; }
+      else if (ch === '\r' && next === '\n') { row.push(field.trim()); matrix.push(row); row = []; field = ''; i++; }
+      else if (ch === '\n' || ch === '\r') { row.push(field.trim()); matrix.push(row); row = []; field = ''; }
+      else { field += ch; }
+    }
+  }
+  if (field.length > 0 || row.length > 0) {
+    row.push(field.trim());
+    matrix.push(row);
+  }
+  return matrix.filter(r => r.some(cell => cell !== ''));
+}
+
+// Fast direct CSV read from public Google Sheet (returns null if sheet is private)
+async function fetchRowsFromPublicSheetCsv(sheetId, gid) {
+  if (!sheetId) return null;
+  try {
+    const url = gid !== '' && gid !== undefined
+      ? `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}&_=${Date.now()}`
+      : `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&_=${Date.now()}`;
+
+    let res = await requestHttps(url, {
+      method: 'GET',
+      headers: { 'Accept': 'text/csv,text/plain,*/*' }
+    }, null, 4500);
+
+    let hops = 0;
+    while (res.status >= 300 && res.status < 400 && res.headers.location && hops < 5) {
+      const nextUrl = res.headers.location.startsWith('http')
+        ? res.headers.location
+        : new URL(res.headers.location, url).toString();
+      res = await requestHttps(nextUrl, { method: 'GET' }, null, 4500);
+      hops++;
+    }
+
+    const ct = String(res.headers['content-type'] || '');
+    if (res.status !== 200 || ct.includes('text/html') || String(res.body || '').includes('<!DOCTYPE html>') || String(res.body || '').includes('ServiceLogin')) {
+      return null;
+    }
+
+    const nonEmpty = parseCsvMatrix(res.body);
+    if (nonEmpty.length === 0) return [];
+
+    const HEADER_SKIP = new Set(['학번', '이름', '성명', '학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구']);
+    let headerIdx = -1;
+    for (let i = 0; i < Math.min(nonEmpty.length, 10); i++) {
+      const joined = nonEmpty[i].join('');
+      if (joined.includes('학번') && (joined.includes('이름') || joined.includes('문구'))) {
+        headerIdx = i;
+        break;
+      }
+    }
+
+    let sidCol = 0, nameCol = 1, textCol = 2;
+    if (headerIdx >= 0) {
+      const hdrs = nonEmpty[headerIdx].map(h => String(h || '').replace(/\s+/g, ''));
+      const sIdx = hdrs.findIndex(h => h === '학번' || (h.length <= 16 && h.includes('학번')));
+      const nIdx = hdrs.findIndex(h => h === '이름' || h === '성명' || (h.length <= 16 && h.includes('이름')));
+      const tIdx = hdrs.findIndex(h => h.length <= 20 && (h.includes('예방문구') || h.includes('문구') || h.includes('한마디') || h.includes('슬로건')));
+      if (sIdx >= 0) sidCol = sIdx;
+      if (nIdx >= 0) nameCol = nIdx;
+      if (tIdx >= 0) textCol = tIdx;
+    }
+
+    const startRow = headerIdx >= 0 ? headerIdx + 1 : 0;
+    const items = [];
+    for (let r = startRow; r < nonEmpty.length; r++) {
+      const row = nonEmpty[r];
+      const studentId = String(row[sidCol] || '').trim();
+      const name = String(row[nameCol] || '').trim();
+      const text = String(row[textCol] || '').trim();
+      if (!text) continue;
+      if (HEADER_SKIP.has(studentId) || HEADER_SKIP.has(name) || HEADER_SKIP.has(text)) continue;
+      items.push({ studentId, name, text });
+    }
+    return items;
+  } catch (_) {
+    return null;
+  }
+}
+
+// GET live rows from Google Apps Script Web App (supports bidirectional sheet deletion sync even if sheet is private)
 async function fetchRowsFromGoogleSheetWebhook(webhookUrl) {
   if (!webhookUrl) return null;
   try {
@@ -210,19 +309,21 @@ module.exports = async function handler(req, res) {
   const webhookUrl = (process.env.SLOGAN_SHEET_WEBHOOK_URL || DEFAULT_SHEET_WEBHOOK_URL || '').trim();
 
   if (req.method === 'GET') {
-    const [store, sheetItems] = await Promise.all([
+    const [store, csvItems, webhookItems] = await Promise.all([
       readStore(token),
+      fetchRowsFromPublicSheetCsv(DEFAULT_SLOGAN_SHEET_ID, DEFAULT_SLOGAN_SHEET_GID),
       fetchRowsFromGoogleSheetWebhook(webhookUrl)
     ]);
     const blobItems = Array.isArray(store.items) ? store.items : [];
     const nowMs = Date.now();
 
+    const sheetItems = Array.isArray(csvItems) ? csvItems : (Array.isArray(webhookItems) ? webhookItems : null);
     let items = blobItems;
     let source = 'blob';
 
-    // Apps Script doGet이 시트 행 목록(items)을 반환하면 시트를 단일 원본으로 사용 (시트 삭제 -> 전광판 즉시 삭제)
+    // 구글시트(공개 CSV 또는 Apps Script doGet)를 읽을 수 있으면 시트를 단일 원본으로 사용 (시트 삭제 -> 전광판 즉시 삭제)
     if (Array.isArray(sheetItems)) {
-      source = 'google_sheet';
+      source = Array.isArray(csvItems) ? 'google_sheet_csv' : 'google_sheet_webhook';
       const seen = new Set();
       const merged = [];
       const add = (it) => {
@@ -257,6 +358,7 @@ module.exports = async function handler(req, res) {
     return res.status(200).json({
       success: true,
       source,
+      sheetPublic: Array.isArray(csvItems),
       count: items.length,
       items,
       sheetWebhookConnected: Boolean(webhookUrl),
