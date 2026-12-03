@@ -11,7 +11,7 @@ const SLOGAN_BLOB_PATH = 'futsal_slogans_sync.json';
 const MAX_STORED_ITEMS = 500;
 
 // Optional pinned Apps Script Web App URL (or set SLOGAN_SHEET_WEBHOOK_URL in Vercel Environment Variables)
-const DEFAULT_SHEET_WEBHOOK_URL = '';
+const DEFAULT_SHEET_WEBHOOK_URL = 'https://script.google.com/macros/s/AKfycbz4xsSbYEIwZQVItM9E4cTvmIV1RlAmXC4QRlzLlXLGKazNajLo6QpiZn0Zyi9GKbYYaw/exec';
 
 let cachedBlobUrl = null;
 let memoryStore = { items: [], updatedAt: 0 };
@@ -138,7 +138,7 @@ async function broadcastNewSlogan(item, rev) {
   } catch (_) {}
 }
 
-// POST JSON to Google Apps Script Web App (handles Google's 302 redirect cleanly)
+// POST JSON to Google Apps Script Web App (handles Google's 302 redirects cleanly)
 async function appendToGoogleSheet(webhookUrl, item) {
   if (!webhookUrl) return { synced: false, reason: 'NO_WEBHOOK' };
   try {
@@ -148,19 +148,21 @@ async function appendToGoogleSheet(webhookUrl, item) {
       text: item.text,
       createdAt: item.createdAt
     });
-    const res = await requestHttps(webhookUrl, {
+    let res = await requestHttps(webhookUrl, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json; charset=utf-8',
         'Content-Length': Buffer.byteLength(payloadStr, 'utf8')
       }
-    }, payloadStr, 5500);
+    }, payloadStr, 8000);
 
-    if (res.status >= 300 && res.status < 400 && res.headers.location) {
-      const follow = await requestHttps(res.headers.location, { method: 'GET' }, null, 4000);
-      return { synced: follow.status >= 200 && follow.status < 300, status: follow.status };
+    let hops = 0;
+    while (res.status >= 300 && res.status < 400 && res.headers.location && hops < 4) {
+      res = await requestHttps(res.headers.location, { method: 'GET' }, null, 6000);
+      hops++;
     }
-    return { synced: res.status >= 200 && res.status < 300, status: res.status };
+    const ok = res.status >= 200 && res.status < 300 && !String(res.body || '').includes('ServiceLogin');
+    return { synced: ok, status: res.status };
   } catch (err) {
     console.warn('Google Sheet webhook warning:', err.message);
     return { synced: false, reason: err.message };
