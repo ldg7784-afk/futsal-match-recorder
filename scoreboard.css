@@ -804,22 +804,23 @@ body {
 
 .msg-card {
   position: absolute;
-  max-width: 546px;
+  max-width: 490px;
   display: flex;
   align-items: center;
-  gap: 14px;
-  padding: 12px 20px 12px 13px;
-  border-radius: 16px;
-  background: rgba(255, 255, 255, 0.96);
+  gap: 13px;
+  padding: 11px 19px 11px 12px;
+  border-radius: 18px 18px 18px 6px;
+  background: rgba(255, 255, 255, 0.97);
+  border: 2px solid rgba(15, 23, 42, 0.14);
   color: var(--bg);
-  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 14px 32px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.18);
   transition: opacity 0.38s ease, transform 0.38s ease;
 }
 
 .msg-avatar {
   flex-shrink: 0;
-  width: 50px;
-  height: 50px;
+  width: 46px;
+  height: 46px;
   border-radius: 50%;
   background: var(--bg);
   color: #fff;
@@ -827,7 +828,7 @@ body {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 22px;
+  font-size: 20px;
 }
 
 .msg-body {
@@ -836,9 +837,9 @@ body {
 
 .msg-who {
   font-weight: 700;
-  font-size: 15px;
+  font-size: 14.5px;
   color: #5b616c;
-  margin-bottom: 3px;
+  margin-bottom: 2px;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -852,8 +853,8 @@ body {
 
 .msg-text {
   font-weight: 800;
-  font-size: 23px;
-  line-height: 1.28;
+  font-size: 22px;
+  line-height: 1.26;
   word-break: keep-all;
   overflow-wrap: anywhere;
   display: -webkit-box;
