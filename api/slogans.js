@@ -257,23 +257,27 @@ module.exports = async function handler(req, res) {
       name,
       text,
       ts: nowMs,
-      createdAt: kstTime
+      createdAt: kstTime,
+      syncedToSheet: false
     };
 
-    const nextItems = [...items, newItem].slice(-MAX_STORED_ITEMS);
-    const nextStore = { items: nextItems, updatedAt: nowMs };
-
-    const [, , sheetResult] = await Promise.all([
-      writeStore(nextStore, token),
+    // 먼저 전광판 SSE 즉시 발송 + 구글시트 저장을 병렬 수행
+    const [, sheetResult] = await Promise.all([
       broadcastNewSlogan(newItem, nowMs),
       appendToGoogleSheet(webhookUrl, newItem)
     ]);
+
+    newItem.syncedToSheet = Boolean(sheetResult && sheetResult.synced);
+
+    const nextItems = [...items, newItem].slice(-MAX_STORED_ITEMS);
+    const nextStore = { items: nextItems, updatedAt: nowMs };
+    await writeStore(nextStore, token);
 
     return res.status(200).json({
       success: true,
       item: newItem,
       total: nextItems.length,
-      syncedToSheet: Boolean(sheetResult && sheetResult.synced)
+      syncedToSheet: newItem.syncedToSheet
     });
   }
 

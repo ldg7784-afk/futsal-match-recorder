@@ -161,9 +161,10 @@ module.exports = async function handler(req, res) {
 
   const sheetId = customSheetId || DEFAULT_SHEET_ID;
   const gid = customSheetId ? customGid : (customGid || DEFAULT_GID);
+  const cacheBust = Date.now();
   const csvUrl = gid
-    ? `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}`
-    : `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv`;
+    ? `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&gid=${gid}&_=${cacheBust}`
+    : `https://docs.google.com/spreadsheets/d/${sheetId}/export?format=csv&_=${cacheBust}`;
 
   try {
     const result = await fetchFollowRedirects(csvUrl);

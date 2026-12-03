@@ -145,7 +145,13 @@
       }
 
       if (apiRes.status === 'fulfilled' && apiRes.value && Array.isArray(apiRes.value.items)) {
-        apiRes.value.items.forEach(it => addItem(it.studentId, it.name, it.text));
+        const nowMs = Date.now();
+        apiRes.value.items.forEach(it => {
+          const isGrace = it.ts && (nowMs - it.ts < 20000);
+          if (!it.syncedToSheet || isGrace) {
+            addItem(it.studentId, it.name, it.text);
+          }
+        });
       }
 
       renderRecentList(merged);

@@ -723,6 +723,7 @@
 
     entries: [],
     seenKeys: new Set(),
+    recentRealtimeKeys: new Map(), // SSE로 방금 받은 항목의 짧은 유예 시간 (시트 반영 지연 보호)
     hasLoadedOnce: false,
     slotKeys: [],
     fifoOrder: [],          // 현재 표시 중인 슬롯 번호를 들어온 순서대로 보관 (선입선출)
@@ -801,22 +802,29 @@
         ]);
 
         const combinedRows = [];
-        if (sheetResult.status === 'fulfilled' && sheetResult.value && sheetResult.value.success && Array.isArray(sheetResult.value.rows)) {
+        const sheetOk = sheetResult.status === 'fulfilled' && sheetResult.value && sheetResult.value.success && Array.isArray(sheetResult.value.rows);
+        const webOk = webApiResult.status === 'fulfilled' && webApiResult.value && webApiResult.value.success && Array.isArray(webApiResult.value.items);
+        if (!sheetOk && !webOk) return;
+
+        if (sheetOk) {
           combinedRows.push(...sheetResult.value.rows);
         }
-        if (webApiResult.status === 'fulfilled' && webApiResult.value && webApiResult.value.success && Array.isArray(webApiResult.value.items)) {
+        if (webOk) {
+          const nowMs = Date.now();
           webApiResult.value.items.forEach(it => {
-            combinedRows.push({
-              학번: it.studentId || '',
-              이름: it.name || '',
-              학교폭력예방문구: it.text || ''
-            });
+            // 구글시트에 이미 저장된 항목은 20초 유예 후 구글시트를 단일 원본으로 사용 (시트에서 삭제하면 전광판에서도 즉시 삭제됨)
+            const isGracePeriod = it.ts && (nowMs - it.ts < 20000);
+            if (!it.syncedToSheet || isGracePeriod) {
+              combinedRows.push({
+                학번: it.studentId || '',
+                이름: it.name || '',
+                학교폭력예방문구: it.text || ''
+              });
+            }
           });
         }
 
-        if (combinedRows.length > 0 || !this.hasLoadedOnce) {
-          this.ingest(combinedRows);
-        }
+        this.ingest(combinedRows);
       } catch (_) {
         // 일시적 네트워크 오류는 다음 폴링에서 자동 복구
       } finally {
@@ -836,6 +844,7 @@
 
       const item = { key, studentId, name, text };
       this.seenKeys.add(key);
+      this.recentRealtimeKeys.set(key, Date.now());
       this.entries.push(item);
       this.hasLoadedOnce = true;
       this.updateCount();
@@ -859,6 +868,37 @@
         if (localDedupe.has(key)) return;
         localDedupe.add(key);
         parsed.push({ key, studentId, name, text });
+      });
+
+      // SSE로 방금 도착해 아직 시트 CSV에 반영 중인 항목(20초 이내)은 잠시 유지
+      const nowMs = Date.now();
+      this.recentRealtimeKeys.forEach((ts, k) => {
+        if (nowMs - ts > 20000) {
+          this.recentRealtimeKeys.delete(k);
+        } else if (!localDedupe.has(k)) {
+          const existing = this.entries.find(e => e.key === k);
+          if (existing) {
+            localDedupe.add(k);
+            parsed.push(existing);
+          }
+        }
+      });
+
+      const activeKeySet = new Set(parsed.map(item => item.key));
+
+      // 시트에서 삭제된 항목은 전광판 카드·큐·기록에서도 즉시 제거
+      for (let s = 0; s < this.slotKeys.length; s++) {
+        const k = this.slotKeys[s];
+        if (k && !activeKeySet.has(k)) {
+          this.evictSlotAnimated(s);
+          this.slotKeys[s] = null;
+          this.fifoOrder = this.fifoOrder.filter(idx => idx !== s);
+          this.freshKeys.delete(k);
+        }
+      }
+      this.queue = this.queue.filter(q => activeKeySet.has(q.key));
+      Array.from(this.seenKeys).forEach(k => {
+        if (!activeKeySet.has(k)) this.seenKeys.delete(k);
       });
 
       const newOnes = parsed.filter(item => !this.seenKeys.has(item.key));
