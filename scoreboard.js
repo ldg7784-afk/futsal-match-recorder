@@ -698,32 +698,34 @@
 
   // =========================================================================
   // 10. 학교폭력예방 한마디 카드 보드 (SloganBoard)
-  //     시트: https://docs.google.com/spreadsheets/d/1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM/edit?usp=sharing
-  //     - 새 한마디: QR에서 공이 날아가 그 자리에 카드가 뜸
-  //     - 카드는 자기 자리에 남고, 5장을 넘으면 가장 오래된 자리부터 교체
-  //     - 새 한마디가 없을 때는 지난 한마디를 6초마다 하나씩 다시 붙여 순환
+  //     - 축구장(1168x640)을 겹침 없이 최대 8장까지 꽉 채움 (오른쪽 위 QR 회피)
+  //     - 8장이 꽉 차면 선입선출(FIFO): 가장 먼저 들어온 카드가 부드럽게 퇴장하고 새 카드가 착지
+  //     - 새 한마디가 없을 때는 지난 한마디를 6초마다 선입선출 순환
   // =========================================================================
   const SloganBoard = {
     SHEET_ID: '1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM',
     POLL_MS: 4000,
     CYCLE_MS: 6000,
     HOLD_AFTER_NEW_MS: 12000,
-    // 코트 위 카드 자리 (카드 왼쪽 위 기준 x%, y%). 오른쪽 위 QR을 피하고
-    // 채워지는 순서대로 위·아래로 번갈아 흩어지도록 배치
+    // 1168x640 축구장 4행×2열 8개 비겹침 슬롯 (px 기준, 1~2행은 우측 상단 QR 좌측 배치)
+    // 채워질 때 코트 전역으로 자연스럽게 퍼지도록 배치 순서 구성
     SLOTS: [
-      { x: 3.5, y: 6 },
-      { x: 40, y: 66 },
-      { x: 3.5, y: 44 },
-      { x: 34, y: 25 },
-      { x: 3.5, y: 80 }
+      { x: 26,  y: 26,  maxW: 432 }, // 0: 1행 좌
+      { x: 596, y: 330, maxW: 546 }, // 1: 3행 우 (QR 아래)
+      { x: 478, y: 174, maxW: 432 }, // 2: 2행 중
+      { x: 26,  y: 482, maxW: 546 }, // 3: 4행 좌
+      { x: 478, y: 26,  maxW: 432 }, // 4: 1행 중
+      { x: 26,  y: 330, maxW: 546 }, // 5: 3행 좌
+      { x: 596, y: 482, maxW: 546 }, // 6: 4행 우
+      { x: 26,  y: 174, maxW: 432 }  // 7: 2행 좌
     ],
-    QR_ORIGIN: { x: 89, y: 24 },
+    QR_ORIGIN: { x: 1036, y: 160 },
 
     entries: [],
     seenKeys: new Set(),
     hasLoadedOnce: false,
     slotKeys: [],
-    nextSlot: 0,
+    fifoOrder: [],          // 현재 표시 중인 슬롯 번호를 들어온 순서대로 보관 (선입선출)
     rotationIndex: 0,
     lastNewArrivalAt: 0,
     freshKeys: new Set(),
@@ -733,6 +735,7 @@
 
     init() {
       this.slotKeys = new Array(this.SLOTS.length).fill(null);
+      this.fifoOrder = [];
       if (DEMO) {
         this.loadDemo();
       } else {
@@ -750,14 +753,17 @@
         ['10203', '윤지호', '친구의 말에 귀 기울이기'],
         ['10512', '김하늘', '장난도 상대가 싫으면 폭력이야'],
         ['20108', '이수아', '혼자 있는 친구에게 먼저 인사하기'],
-        ['10305', '정민', '방관도 가해야'],
+        ['10305', '정민', '방관도 가해야, 먼저 손 내밀기'],
         ['30211', '한서윤', '단톡방에서도 말 한마디 조심'],
-        ['20417', '오지훈', '다름을 틀림으로 보지 않기']
+        ['20417', '오지훈', '다름을 틀림으로 보지 않기'],
+        ['10406', '김상원', '폭력엔 레드카드, 우정엔 골인!'],
+        ['10216', '박주원', '존중과 배려로 완성하는 원팀 청담고'],
+        ['20106', '오현민', '우리 모두 웃으며 뛰는 클린 풋살!']
       ];
       const rows = samples.map(([학번, 이름, 문구]) => ({ 학번, 이름, 문구 }));
-      this.ingest(rows.slice(0, DEMO === 'notes' ? 5 : 6));
+      this.ingest(rows.slice(0, 8));
       if (DEMO === 'notes') {
-        setTimeout(() => this.ingest(rows), 700);
+        setTimeout(() => this.ingest(rows), 1000);
       }
     },
 
@@ -862,10 +868,12 @@
 
       if (!this.hasLoadedOnce) {
         this.hasLoadedOnce = true;
-        // 처음에는 최근 한마디로 자리를 조용히 채움
+        // 처음에는 최근 최대 8장으로 코트를 조용히 채움 (오래된 순 -> 최신 순 FIFO 등록)
         const initial = parsed.slice(-this.SLOTS.length);
-        initial.forEach((item, i) => this.placeNote(item, i, { animate: false }));
-        this.nextSlot = initial.length % this.SLOTS.length;
+        initial.forEach((item, i) => {
+          this.placeNote(item, i, { animate: false });
+          this.fifoOrder.push(i);
+        });
         this.rotationIndex = 0;
         return;
       }
@@ -887,13 +895,41 @@
       el.textContent = total > 0 ? `${total}명이 붙였어요` : 'QR 찍고 한마디!';
     },
 
-    // 새 한마디를 하나씩 패스 → 붙이기
+    // 다음 배치 슬롯 선택: 빈 자리가 있으면 빈 자리, 8장 꽉 찼으면 가장 먼저 들어온(FIFO) 자리 반환
+    pickNextSlotFifo() {
+      const emptyIdx = this.slotKeys.findIndex(k => k === null);
+      if (emptyIdx !== -1) {
+        this.fifoOrder.push(emptyIdx);
+        return { slot: emptyIdx, evicted: false };
+      }
+      const oldestSlot = this.fifoOrder.length > 0 ? this.fifoOrder.shift() : 0;
+      this.fifoOrder.push(oldestSlot);
+      return { slot: oldestSlot, evicted: true };
+    },
+
+    // 기존 카드를 부드럽게 퇴장시킴 (선입선출 시각 연출)
+    evictSlotAnimated(slot) {
+      const old = this.noteEl(slot);
+      if (!old) return;
+      old.classList.remove('is-landing');
+      old.classList.add('is-leaving');
+      setTimeout(() => {
+        if (old.parentNode) old.remove();
+      }, 420);
+    },
+
+    // 새 한마디를 하나씩 패스 → (꽉 차면 가장 오래된 카드 퇴장) → 붙이기
     drainQueue() {
       if (this.isPlacing || this.queue.length === 0) return;
       const item = this.queue.shift();
-      const slot = this.nextSlot;
-      this.nextSlot = (this.nextSlot + 1) % this.SLOTS.length;
+      const { slot, evicted } = this.pickNextSlotFifo();
       this.isPlacing = true;
+
+      // 8장이 꽉 찬 상태면 공이 출발할 때 가장 먼저 들어온 카드가 먼저 퇴장
+      if (evicted) {
+        this.evictSlotAnimated(slot);
+      }
+
       this.passBall(slot, () => {
         this.placeNote(item, slot, { animate: true });
         setTimeout(() => {
@@ -911,7 +947,7 @@
       });
     },
 
-    // 새 한마디가 없으면 화면에 없는 지난 한마디를 하나씩 다시 붙임
+    // 새 한마디가 없으면 화면에 없는 지난 한마디를 6초마다 선입선출(FIFO)로 교체 순환
     cycle() {
       if (document.hidden || this.isPlacing || this.queue.length > 0) return;
       if (this.entries.length <= this.SLOTS.length) return;
@@ -923,16 +959,20 @@
         const item = this.entries[(this.rotationIndex + n) % total];
         if (!visible.has(item.key)) {
           this.rotationIndex = (this.rotationIndex + n + 1) % total;
-          const slot = this.nextSlot;
-          this.nextSlot = (this.nextSlot + 1) % this.SLOTS.length;
-          this.placeNote(item, slot, { animate: true });
+          const { slot, evicted } = this.pickNextSlotFifo();
+          if (evicted) {
+            this.evictSlotAnimated(slot);
+            setTimeout(() => this.placeNote(item, slot, { animate: true }), 320);
+          } else {
+            this.placeNote(item, slot, { animate: true });
+          }
           return;
         }
       }
     },
 
     noteEl(slot) {
-      return document.querySelector(`.msg-card[data-slot="${slot}"]`);
+      return document.querySelector(`.msg-card[data-slot="${slot}"]:not(.is-leaving)`);
     },
 
     placeNote(item, slot, { animate }) {
@@ -950,8 +990,9 @@
       note.className = `msg-card${animate ? ' is-landing' : ''}`;
       note.dataset.slot = String(slot);
       note.dataset.key = item.key;
-      note.style.left = `${pos.x}%`;
-      note.style.top = `${pos.y}%`;
+      note.style.left = `${pos.x}px`;
+      note.style.top = `${pos.y}px`;
+      note.style.maxWidth = `${pos.maxW}px`;
       note.innerHTML = `
         ${this.freshKeys.has(item.key) ? '<span class="msg-new note-new">NEW</span>' : ''}
         <span class="msg-avatar">${escapeHtml(initial)}</span>
@@ -971,13 +1012,12 @@
         done();
         return;
       }
-      const w = pitch.clientWidth;
-      const h = pitch.clientHeight;
+      const w = pitch.clientWidth || 1168;
+      const h = pitch.clientHeight || 640;
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
-      const from = { x: this.QR_ORIGIN.x / 100 * w, y: this.QR_ORIGIN.y / 100 * h };
-      // 카드 왼쪽 위 기준 자리에서 아바타 근처로 공이 도착
-      const to = { x: this.SLOTS[slot].x / 100 * w + 44, y: this.SLOTS[slot].y / 100 * h + 44 };
-      const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - h * 0.22 };
+      const from = { x: this.QR_ORIGIN.x, y: this.QR_ORIGIN.y };
+      const to = { x: this.SLOTS[slot].x + 42, y: this.SLOTS[slot].y + 42 };
+      const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - h * 0.2 };
 
       const ns = 'http://www.w3.org/2000/svg';
       const trail = document.createElementNS(ns, 'path');

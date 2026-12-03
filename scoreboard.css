@@ -20,7 +20,8 @@
   --t2: #ff7426;
   --t2-ink: #ffb38a;
   --t2-wash: rgba(255, 116, 38, 0.22);
-  --on-t2: #1d1206; /* 주황 위 글씨는 진한 색 (빔에서도 대비 확보) */
+  --on-t2: #1d1206;
+  /* 주황 위 글씨는 진한 색 (빔에서도 대비 확보) */
 
   --live: #ff3b3b;
   --break: #ffd23f;
@@ -55,8 +56,13 @@ body {
   color: #fff;
 }
 
-.ink-1 { color: var(--t1-ink); }
-.ink-2 { color: var(--t2-ink); }
+.ink-1 {
+  color: var(--t1-ink);
+}
+
+.ink-2 {
+  color: var(--t2-ink);
+}
 
 .hidden {
   display: none !important;
@@ -123,7 +129,9 @@ body {
 }
 
 @keyframes live-blink {
-  50% { opacity: 0.35; }
+  50% {
+    opacity: 0.35;
+  }
 }
 
 .comp-name {
@@ -216,8 +224,14 @@ body {
   color: #fff;
 }
 
-.crest-1 { background: var(--t1); }
-.crest-2 { background: var(--t2); color: var(--on-t2); }
+.crest-1 {
+  background: var(--t1);
+}
+
+.crest-2 {
+  background: var(--t2);
+  color: var(--on-t2);
+}
 
 .bug-score {
   width: 124px;
@@ -283,8 +297,14 @@ body {
   box-shadow: inset 0 0 0 3px rgba(255, 255, 255, 0.5);
 }
 
-.clock-core[data-state="paused"] .period-tabs li { color: #9ba0a9; }
-.clock-core[data-state="paused"] .period-tabs li.is-now { background: #fff; color: var(--bg); }
+.clock-core[data-state="paused"] .period-tabs li {
+  color: #9ba0a9;
+}
+
+.clock-core[data-state="paused"] .period-tabs li.is-now {
+  background: #fff;
+  color: var(--bg);
+}
 
 .clock-core[data-period="halftime"] {
   background: var(--break);
@@ -292,8 +312,14 @@ body {
   box-shadow: none;
 }
 
-.clock-core[data-period="halftime"] .period-tabs li { color: #6b5a12; }
-.clock-core[data-period="halftime"] .period-tabs li.is-now { background: var(--bg); color: var(--break); }
+.clock-core[data-period="halftime"] .period-tabs li {
+  color: #6b5a12;
+}
+
+.clock-core[data-period="halftime"] .period-tabs li.is-now {
+  background: var(--bg);
+  color: var(--break);
+}
 
 .clock-core[data-state="ended"] {
   background: #2a2d33;
@@ -301,7 +327,10 @@ body {
   box-shadow: none;
 }
 
-.clock-core[data-state="ended"] .period-tabs li { color: #6f747e; background: transparent; }
+.clock-core[data-state="ended"] .period-tabs li {
+  color: #6f747e;
+  background: transparent;
+}
 
 .clock-core.is-last-minute .match-clock {
   color: #e02424;
@@ -331,8 +360,14 @@ body {
   text-overflow: ellipsis;
 }
 
-.quick-scorers-1 { text-align: right; padding-right: 30px; }
-.quick-scorers-2 { padding-left: 30px; }
+.quick-scorers-1 {
+  text-align: right;
+  padding-right: 30px;
+}
+
+.quick-scorers-2 {
+  padding-left: 30px;
+}
 
 .quick-scorers b {
   color: #fff;
@@ -367,11 +402,21 @@ body {
   background: #34d17a;
 }
 
-.clock-core[data-state="paused"] ~ .clock-status::before { background: var(--mute); }
+.clock-core[data-state="paused"]~.clock-status::before {
+  background: var(--mute);
+}
 
-[data-clock-state="paused"] .clock-status::before { background: var(--mute); }
-[data-clock-state="halftime"] .clock-status::before { background: var(--break); }
-[data-clock-state="ended"] .clock-status::before { background: var(--live); }
+[data-clock-state="paused"] .clock-status::before {
+  background: var(--mute);
+}
+
+[data-clock-state="halftime"] .clock-status::before {
+  background: var(--break);
+}
+
+[data-clock-state="ended"] .clock-status::before {
+  background: var(--live);
+}
 
 /* ==========================================================================
    선수 명단
@@ -410,10 +455,20 @@ body {
   border-radius: 16px;
 }
 
-.lineup-1 .lineup-head { background: var(--t1); }
-.lineup-2 .lineup-head { background: var(--t2); flex-direction: row-reverse; color: var(--on-t2); }
+.lineup-1 .lineup-head {
+  background: var(--t1);
+}
+
+.lineup-2 .lineup-head {
+  background: var(--t2);
+  flex-direction: row-reverse;
+  color: var(--on-t2);
+}
+
 .lineup-2 .lineup-meta,
-.lineup-2 .lineup-meta b { color: var(--on-t2); }
+.lineup-2 .lineup-meta b {
+  color: var(--on-t2);
+}
 
 .lineup-team {
   font-weight: 800;
@@ -476,8 +531,14 @@ body {
   color: #fff;
 }
 
-.lineup-1 .player-no { background: var(--t1); }
-.lineup-2 .player-no { background: var(--t2); color: var(--on-t2); }
+.lineup-1 .player-no {
+  background: var(--t1);
+}
+
+.lineup-2 .player-no {
+  background: var(--t2);
+  color: var(--on-t2);
+}
 
 .player-text {
   flex: 1;
@@ -527,8 +588,13 @@ body {
   border-radius: 2px;
 }
 
-.card-icon.is-yellow { background: #f5c518; }
-.card-icon.is-red { background: var(--live); }
+.card-icon.is-yellow {
+  background: #f5c518;
+}
+
+.card-icon.is-red {
+  background: var(--live);
+}
 
 .player-row.is-out .player-name {
   color: var(--mute);
@@ -541,9 +607,19 @@ body {
   color: var(--bg);
 }
 
-.player-row.is-scorer .player-sub { color: #4b515c; }
-.lineup-1 .player-row.is-scorer .tag { background: var(--t1); color: #fff; }
-.lineup-2 .player-row.is-scorer .tag { background: var(--t2); color: var(--on-t2); }
+.player-row.is-scorer .player-sub {
+  color: #4b515c;
+}
+
+.lineup-1 .player-row.is-scorer .tag {
+  background: var(--t1);
+  color: #fff;
+}
+
+.lineup-2 .player-row.is-scorer .tag {
+  background: var(--t2);
+  color: var(--on-t2);
+}
 
 /* 후보 */
 .bench {
@@ -582,10 +658,21 @@ body {
   margin-right: 5px;
 }
 
-.lineup-1 .bench-list li b { color: var(--t1-ink); }
-.lineup-2 .bench-list li b { color: var(--t2-ink); }
-.lineup-2 .bench { text-align: right; }
-.lineup-2 .bench-list { justify-content: flex-end; }
+.lineup-1 .bench-list li b {
+  color: var(--t1-ink);
+}
+
+.lineup-2 .bench-list li b {
+  color: var(--t2-ink);
+}
+
+.lineup-2 .bench {
+  text-align: right;
+}
+
+.lineup-2 .bench-list {
+  justify-content: flex-end;
+}
 
 .bench-list .bench-empty {
   background: transparent;
@@ -697,8 +784,13 @@ body {
   transform: translateY(-50%);
 }
 
-.spot-l { left: 72px; }
-.spot-r { right: 72px; }
+.spot-l {
+  left: 72px;
+}
+
+.spot-r {
+  right: 72px;
+}
 
 /* ==========================================================================
    한마디 카드
@@ -712,22 +804,22 @@ body {
 
 .msg-card {
   position: absolute;
-  max-width: 560px;
+  max-width: 546px;
   display: flex;
   align-items: center;
-  gap: 16px;
-  padding: 14px 22px 14px 14px;
-  border-radius: 18px;
+  gap: 14px;
+  padding: 12px 20px 12px 13px;
+  border-radius: 16px;
   background: rgba(255, 255, 255, 0.96);
   color: var(--bg);
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.35);
-  transition: opacity 0.4s ease, transform 0.4s ease;
+  transition: opacity 0.38s ease, transform 0.38s ease;
 }
 
 .msg-avatar {
   flex-shrink: 0;
-  width: 58px;
-  height: 58px;
+  width: 50px;
+  height: 50px;
   border-radius: 50%;
   background: var(--bg);
   color: #fff;
@@ -735,7 +827,7 @@ body {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 26px;
+  font-size: 22px;
 }
 
 .msg-body {
@@ -744,9 +836,12 @@ body {
 
 .msg-who {
   font-weight: 700;
-  font-size: 16px;
+  font-size: 15px;
   color: #5b616c;
-  margin-bottom: 2px;
+  margin-bottom: 3px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .msg-who b {
@@ -756,9 +851,9 @@ body {
 }
 
 .msg-text {
-  font-weight: 700;
-  font-size: 27px;
-  line-height: 1.3;
+  font-weight: 800;
+  font-size: 23px;
+  line-height: 1.28;
   word-break: keep-all;
   overflow-wrap: anywhere;
   display: -webkit-box;
@@ -769,18 +864,24 @@ body {
 
 .msg-new {
   position: absolute;
-  top: -12px;
-  right: 16px;
+  top: -11px;
+  right: 14px;
   font-weight: 800;
-  font-size: 14px;
-  padding: 4px 10px;
+  font-size: 13px;
+  padding: 3px 9px;
   border-radius: 6px;
   background: var(--live);
   color: #fff;
 }
 
 .msg-card.is-landing {
-  animation: msg-in 0.55s var(--ease-out) both;
+  animation: msg-in 0.5s var(--ease-out) both;
+}
+
+.msg-card.is-leaving {
+  opacity: 0;
+  transform: translateY(-14px) scale(0.88);
+  pointer-events: none;
 }
 
 @keyframes msg-in {
@@ -788,6 +889,7 @@ body {
     opacity: 0;
     transform: translateY(18px) scale(0.92);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -894,8 +996,13 @@ body {
   --goal-soft: #fff1e8;
 }
 
-.goal-pill[data-team="2"] .goal-word { color: var(--on-t2); }
-.goal-pill[data-team="2"] .goal-jersey { color: #c2410c; }
+.goal-pill[data-team="2"] .goal-word {
+  color: var(--on-t2);
+}
+
+.goal-pill[data-team="2"] .goal-jersey {
+  color: #c2410c;
+}
 
 @keyframes goal-in {
   from {
@@ -903,6 +1010,7 @@ body {
     transform: translateX(-60px);
     clip-path: inset(0 100% 0 0 round 24px);
   }
+
   to {
     opacity: 1;
     transform: none;
@@ -925,8 +1033,13 @@ body {
 }
 
 @keyframes goal-punch {
-  from { transform: scale(1.25); }
-  to { transform: scale(1); }
+  from {
+    transform: scale(1.25);
+  }
+
+  to {
+    transform: scale(1);
+  }
 }
 
 .goal-jersey {
@@ -1004,8 +1117,15 @@ body {
 }
 
 @keyframes ft-in {
-  from { opacity: 0; clip-path: inset(0 0 100% 0); }
-  to { opacity: 1; clip-path: inset(0 0 0 0); }
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
 }
 
 .ft-chip {
@@ -1039,8 +1159,13 @@ body {
   text-overflow: ellipsis;
 }
 
-.ft-team-1 .ft-team-name { color: var(--t1-ink); }
-.ft-team-2 .ft-team-name { color: var(--t2-ink); }
+.ft-team-1 .ft-team-name {
+  color: var(--t1-ink);
+}
+
+.ft-team-2 .ft-team-name {
+  color: var(--t2-ink);
+}
 
 .ft-scorers {
   list-style: none;
@@ -1260,8 +1385,14 @@ body {
   transition: width 0.35s ease;
 }
 
-.poss-fill-1 { background: var(--t1); }
-.poss-fill-2 { background: var(--t2); flex: 1; }
+.poss-fill-1 {
+  background: var(--t1);
+}
+
+.poss-fill-2 {
+  background: var(--t2);
+  flex: 1;
+}
 
 /* 데모 캡처용 정지 화면 (?demo=...&still=1) */
 .is-still *,
@@ -1272,6 +1403,7 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
+
   *,
   *::before,
   *::after {
