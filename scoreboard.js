@@ -704,7 +704,7 @@
   // =========================================================================
   const SloganBoard = {
     SHEET_ID: '1IPYqcjEFOInQ1SV8BQDtk9lTliQx5Nm7qGh-yigBX9g',
-    POLL_MS: 4000,
+    POLL_MS: 1200,
     CYCLE_MS: 4200,
     HOLD_AFTER_NEW_MS: 10000,
     // 1168x640 축구장: 정중앙(센터 서클)에서 시작해 바깥 사이드로 방사형으로 퍼지는 10개 말풍선 슬롯
@@ -856,12 +856,15 @@
         parsed.push({ key, studentId, name, text });
       });
 
-      // SSE로 방금 도착해 아직 시트 CSV에 반영 중인 항목(20초 이내)은 잠시 유지
+      // SSE로 방금 도착해 아직 시트 CSV에 쓰이는 중인 항목(3.5초 이내)만 짧게 보호 -> 시트 삭제 시 ~1초 내 즉시 퇴장
       const nowMs = Date.now();
       this.recentRealtimeKeys.forEach((ts, k) => {
-        if (nowMs - ts > 20000) {
+        if (localDedupe.has(k)) {
+          // 시트에 이미 올라왔으면 유예 즉시 종료 (이후 시트에서 삭제하면 곧바로 전광판에서도 사라짐)
           this.recentRealtimeKeys.delete(k);
-        } else if (!localDedupe.has(k)) {
+        } else if (nowMs - ts > 3500) {
+          this.recentRealtimeKeys.delete(k);
+        } else {
           const existing = this.entries.find(e => e.key === k);
           if (existing) {
             localDedupe.add(k);
@@ -939,7 +942,7 @@
       return { slot: oldestSlot, evicted: true };
     },
 
-    // 기존 카드를 부드럽게 퇴장시킴 (선입선출 시각 연출)
+    // 기존 카드를 빠르게 퇴장시킴 (선입선출 & 시트 삭제 즉시 반영)
     evictSlotAnimated(slot) {
       const old = this.noteEl(slot);
       if (!old) return;
@@ -947,7 +950,7 @@
       old.classList.add('is-leaving');
       setTimeout(() => {
         if (old.parentNode) old.remove();
-      }, 420);
+      }, 240);
     },
 
     // 새 한마디를 하나씩 패스 → (꽉 차면 가장 오래된 카드 퇴장) → 붙이기

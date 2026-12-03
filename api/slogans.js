@@ -309,24 +309,17 @@ module.exports = async function handler(req, res) {
   const webhookUrl = (process.env.SLOGAN_SHEET_WEBHOOK_URL || DEFAULT_SHEET_WEBHOOK_URL || '').trim();
 
   if (req.method === 'GET') {
-    const [store, csvItems, webhookItems] = await Promise.all([
-      readStore(token),
-      fetchRowsFromPublicSheetCsv(DEFAULT_SLOGAN_SHEET_ID, DEFAULT_SLOGAN_SHEET_GID),
-      fetchRowsFromGoogleSheetWebhook(webhookUrl)
-    ]);
-    const blobItems = Array.isArray(store.items) ? store.items : [];
-    const nowMs = Date.now();
+    // 1) 가장 빠른 공개 구글시트 CSV를 먼저 조회 (~250ms)
+    const csvItems = await fetchRowsFromPublicSheetCsv(DEFAULT_SLOGAN_SHEET_ID, DEFAULT_SLOGAN_SHEET_GID);
 
-    const sheetItems = Array.isArray(csvItems) ? csvItems : (Array.isArray(webhookItems) ? webhookItems : null);
-    let items = blobItems;
+    let items = [];
     let source = 'blob';
 
-    // 구글시트(공개 CSV 또는 Apps Script doGet)를 읽을 수 있으면 시트를 단일 원본으로 사용 (시트 삭제 -> 전광판 즉시 삭제)
-    if (Array.isArray(sheetItems)) {
-      source = Array.isArray(csvItems) ? 'google_sheet_csv' : 'google_sheet_webhook';
+    if (Array.isArray(csvItems)) {
+      // 구글시트가 단일 원본: 시트에서 삭제하면 유예 없이 즉시 반영됨!
+      source = 'google_sheet_csv';
       const seen = new Set();
-      const merged = [];
-      const add = (it) => {
+      csvItems.forEach(it => {
         const s = String(it.studentId || '').trim();
         const n = String(it.name || '').trim();
         const t = String(it.text || '').trim();
@@ -334,14 +327,21 @@ module.exports = async function handler(req, res) {
         const k = `${s}|${n}|${t}`;
         if (seen.has(k)) return;
         seen.add(k);
-        merged.push({ studentId: s, name: n, text: t, createdAt: it.createdAt || '', ts: it.ts || 0 });
-      };
-      sheetItems.forEach(add);
-      // 방금 제출되어 시트 반영 중인 항목(15초 이내)만 임시 보존
-      blobItems.forEach(it => {
-        if (it.ts && (nowMs - it.ts < 15000)) add(it);
+        items.push({ studentId: s, name: n, text: t, createdAt: '', ts: 0 });
       });
-      items = merged;
+    } else {
+      // CSV 비공개 시에만 Apps Script / Blob 폴백 사용
+      const [store, webhookItems] = await Promise.all([
+        readStore(token),
+        fetchRowsFromGoogleSheetWebhook(webhookUrl)
+      ]);
+      if (Array.isArray(webhookItems)) {
+        source = 'google_sheet_webhook';
+        items = webhookItems;
+      } else {
+        source = 'blob';
+        items = Array.isArray(store.items) ? store.items : [];
+      }
     }
 
     if (req.query && req.query.format === 'csv') {
@@ -361,8 +361,7 @@ module.exports = async function handler(req, res) {
       sheetPublic: Array.isArray(csvItems),
       count: items.length,
       items,
-      sheetWebhookConnected: Boolean(webhookUrl),
-      updatedAt: store.updatedAt || 0
+      sheetWebhookConnected: Boolean(webhookUrl)
     });
   }
 
