@@ -169,6 +169,27 @@ async function appendToGoogleSheet(webhookUrl, item) {
   }
 }
 
+// GET live rows from Google Apps Script Web App (supports bidirectional sheet deletion sync)
+async function fetchRowsFromGoogleSheetWebhook(webhookUrl) {
+  if (!webhookUrl) return null;
+  try {
+    let res = await requestHttps(`${webhookUrl}?t=${Date.now()}`, { method: 'GET' }, null, 4500);
+    let hops = 0;
+    while (res.status >= 300 && res.status < 400 && res.headers.location && hops < 4) {
+      res = await requestHttps(res.headers.location, { method: 'GET' }, null, 4500);
+      hops++;
+    }
+    if (res.status < 200 || res.status >= 300) return null;
+    const json = JSON.parse(res.body);
+    if (json && json.ok && Array.isArray(json.items)) {
+      return json.items;
+    }
+    return null;
+  } catch (_) {
+    return null;
+  }
+}
+
 function escapeCsvCell(val) {
   const s = String(val ?? '');
   if (/[",\r\n]/.test(s)) return `"${s.replace(/"/g, '""')}"`;
@@ -189,8 +210,38 @@ module.exports = async function handler(req, res) {
   const webhookUrl = (process.env.SLOGAN_SHEET_WEBHOOK_URL || DEFAULT_SHEET_WEBHOOK_URL || '').trim();
 
   if (req.method === 'GET') {
-    const store = await readStore(token);
-    const items = Array.isArray(store.items) ? store.items : [];
+    const [store, sheetItems] = await Promise.all([
+      readStore(token),
+      fetchRowsFromGoogleSheetWebhook(webhookUrl)
+    ]);
+    const blobItems = Array.isArray(store.items) ? store.items : [];
+    const nowMs = Date.now();
+
+    let items = blobItems;
+    let source = 'blob';
+
+    // Apps Script doGet이 시트 행 목록(items)을 반환하면 시트를 단일 원본으로 사용 (시트 삭제 -> 전광판 즉시 삭제)
+    if (Array.isArray(sheetItems)) {
+      source = 'google_sheet';
+      const seen = new Set();
+      const merged = [];
+      const add = (it) => {
+        const s = String(it.studentId || '').trim();
+        const n = String(it.name || '').trim();
+        const t = String(it.text || '').trim();
+        if (!t) return;
+        const k = `${s}|${n}|${t}`;
+        if (seen.has(k)) return;
+        seen.add(k);
+        merged.push({ studentId: s, name: n, text: t, createdAt: it.createdAt || '', ts: it.ts || 0 });
+      };
+      sheetItems.forEach(add);
+      // 방금 제출되어 시트 반영 중인 항목(15초 이내)만 임시 보존
+      blobItems.forEach(it => {
+        if (it.ts && (nowMs - it.ts < 15000)) add(it);
+      });
+      items = merged;
+    }
 
     if (req.query && req.query.format === 'csv') {
       const header = ['학번', '이름', '학교폭력예방문구', '작성시각'].join(',');
@@ -205,6 +256,7 @@ module.exports = async function handler(req, res) {
 
     return res.status(200).json({
       success: true,
+      source,
       count: items.length,
       items,
       sheetWebhookConnected: Boolean(webhookUrl),

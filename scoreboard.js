@@ -705,8 +705,8 @@
   const SloganBoard = {
     SHEET_ID: '1nk9m37omtYcjyPSEvZTbBmx42s6M2vAdys4P0ZaNcTM',
     POLL_MS: 4000,
-    CYCLE_MS: 6000,
-    HOLD_AFTER_NEW_MS: 12000,
+    CYCLE_MS: 4200,
+    HOLD_AFTER_NEW_MS: 10000,
     // 1168x640 축구장 4행×2열 8개 비겹침 슬롯 (px 기준, 1~2행은 우측 상단 QR 좌측 배치)
     // 채워질 때 코트 전역으로 자연스럽게 퍼지도록 배치 순서 구성
     SLOTS: [
@@ -912,7 +912,13 @@
       const el = document.getElementById('sloganCountPill');
       if (!el) return;
       const total = this.entries.length;
-      el.textContent = total > 0 ? `${total}명이 붙였어요` : 'QR 찍고 한마디!';
+      if (total === 0) {
+        el.textContent = 'QR 찍고 한마디!';
+      } else if (total > this.SLOTS.length) {
+        el.textContent = `총 ${total}명 · 자동 순환 중`;
+      } else {
+        el.textContent = `${total}명이 붙였어요`;
+      }
     },
 
     // 다음 배치 슬롯 선택: 빈 자리가 있으면 빈 자리, 8장 꽉 찼으면 가장 먼저 들어온(FIFO) 자리 반환
