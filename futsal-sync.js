@@ -20,6 +20,7 @@
     onMatchUpdate: null,
     onPossessionUpdate: null,
     onTournamentUpdate: null,
+    onSloganUpdate: null,
 
     sse: null,
     sseConnected: false,
@@ -45,6 +46,7 @@
       this.onMatchUpdate = typeof options.onMatchUpdate === 'function' ? options.onMatchUpdate : null;
       this.onPossessionUpdate = typeof options.onPossessionUpdate === 'function' ? options.onPossessionUpdate : null;
       this.onTournamentUpdate = typeof options.onTournamentUpdate === 'function' ? options.onTournamentUpdate : null;
+      this.onSloganUpdate = typeof options.onSloganUpdate === 'function' ? options.onSloganUpdate : null;
 
       this.mountBadge();
       this.setBadgeState('connecting');
@@ -365,7 +367,11 @@
             if (msg.clientId && msg.clientId === this.clientId) return;
 
             this.setBadgeState('connected');
-            if (msg.data && (msg.type === 'match' || msg.type === 'possession' || msg.type === 'tournament')) {
+            if (msg.data && msg.type === 'slogan') {
+              if (this.onSloganUpdate) {
+                this.onSloganUpdate(msg.data);
+              }
+            } else if (msg.data && (msg.type === 'match' || msg.type === 'possession' || msg.type === 'tournament')) {
               this.applyRemoteData(msg.type, msg.data, msg.rev, false);
             } else if (msg.fetch) {
               this.pullAll(false);

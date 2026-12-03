@@ -672,6 +672,11 @@
               };
             }
             renderScoreboard();
+          },
+          onSloganUpdate(newSlogan) {
+            if (newSlogan) {
+              SloganBoard.receiveRealtime(newSlogan);
+            }
           }
         });
       }
@@ -778,14 +783,34 @@
       if (this.isFetching) return;
       this.isFetching = true;
       try {
-        const res = await fetch(`/api/sheet?sheetId=${encodeURIComponent(this.SHEET_ID)}&t=${Date.now()}`, {
-          method: 'GET',
-          cache: 'no-store'
-        });
-        if (!res.ok) return;
-        const json = await res.json();
-        if (!json || !json.success || !Array.isArray(json.rows)) return;
-        this.ingest(json.rows);
+        const [sheetResult, webApiResult] = await Promise.allSettled([
+          fetch(`/api/sheet?sheetId=${encodeURIComponent(this.SHEET_ID)}&t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store'
+          }).then(r => (r.ok ? r.json() : null)),
+          fetch(`/api/slogans?t=${Date.now()}`, {
+            method: 'GET',
+            cache: 'no-store'
+          }).then(r => (r.ok ? r.json() : null))
+        ]);
+
+        const combinedRows = [];
+        if (sheetResult.status === 'fulfilled' && sheetResult.value && sheetResult.value.success && Array.isArray(sheetResult.value.rows)) {
+          combinedRows.push(...sheetResult.value.rows);
+        }
+        if (webApiResult.status === 'fulfilled' && webApiResult.value && webApiResult.value.success && Array.isArray(webApiResult.value.items)) {
+          webApiResult.value.items.forEach(it => {
+            combinedRows.push({
+              학번: it.studentId || '',
+              이름: it.name || '',
+              학교폭력예방문구: it.text || ''
+            });
+          });
+        }
+
+        if (combinedRows.length > 0 || !this.hasLoadedOnce) {
+          this.ingest(combinedRows);
+        }
       } catch (_) {
         // 일시적 네트워크 오류는 다음 폴링에서 자동 복구
       } finally {
@@ -793,16 +818,41 @@
       }
     },
 
+    // 웹앱(slogan.html)에서 방금 제출된 한마디를 SSE로 <1초 즉시 수신해 코트에 날림
+    receiveRealtime(rawItem) {
+      if (!rawItem || !rawItem.text) return;
+      const studentId = String(rawItem.studentId || '').trim();
+      const name = String(rawItem.name || '').trim();
+      const text = String(rawItem.text || '').trim();
+      if (!text) return;
+      const key = `${studentId}|${name}|${text}`;
+      if (this.seenKeys.has(key)) return;
+
+      const item = { key, studentId, name, text };
+      this.seenKeys.add(key);
+      this.entries.push(item);
+      this.hasLoadedOnce = true;
+      this.updateCount();
+      this.lastNewArrivalAt = Date.now();
+      this.freshKeys.add(key);
+      this.queue.push(item);
+      this.drainQueue();
+    },
+
     ingest(rows) {
       const HEADER_PLACEHOLDERS = new Set(['학번', '이름', '성명', '학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구']);
       const parsed = [];
-      rows.forEach((row, idx) => {
+      const localDedupe = new Set();
+      rows.forEach((row) => {
         const studentId = this.extractField(row, ['학번', '반번호', '번호']);
         const name = this.extractField(row, ['이름', '성명', '학생이름']);
         const text = this.extractField(row, ['학교폭력예방문구', '학교폭력 예방 문구', '예방문구', '문구', '슬로건', '한마디']);
         if (!text) return;
         if (HEADER_PLACEHOLDERS.has(text) || HEADER_PLACEHOLDERS.has(studentId) || HEADER_PLACEHOLDERS.has(name)) return;
-        parsed.push({ key: `${idx}_${studentId}_${name}_${text}`, studentId, name, text });
+        const key = `${studentId}|${name}|${text}`;
+        if (localDedupe.has(key)) return;
+        localDedupe.add(key);
+        parsed.push({ key, studentId, name, text });
       });
 
       const newOnes = parsed.filter(item => !this.seenKeys.has(item.key));

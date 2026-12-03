@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html lang="ko">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>학교폭력예방 한마디 참여 | 청담고 풋살대회</title>
+  <meta name="description" content="청담고등학교 학교폭력예방 풋살대회 실시간 전광판 예방문구 참여 웹앱">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.min.css">
+  <link rel="stylesheet" href="slogan.css?v=1">
+</head>
+
+<body>
+  <div class="app-shell">
+    <!-- 상단 중계 헤더 (전광판과 동일 스타일) -->
+    <header class="top-line">
+      <div class="top-left">
+        <span class="live-chip"><i></i>LIVE</span>
+        <span class="comp-name">학교폭력예방 풋살대회</span>
+      </div>
+      <span class="school-tag">청담고등학교</span>
+    </header>
+
+    <!-- 메인 컨셉 히어로 -->
+    <section class="hero-card">
+      <div class="concept-pills">
+        <span class="pill-red">RED CARD · 폭력에는 퇴장</span>
+        <span class="pill-blue">GOAL-IN · 우정에는 환호</span>
+      </div>
+      <h1 class="hero-title">전광판에 내 예방 한마디 띄우기</h1>
+      <p class="hero-sub">
+        <strong>학번 · 이름 · 예방문구</strong>를 적고 보내면 체육관 대형 전광판 코트 위로 바로 날아갑니다!<br>
+        <span class="reward-note">🏆 우수 문구 선정 학생에게는 상점 또는 상품이 수여됩니다.</span>
+      </p>
+    </section>
+
+    <!-- 실시간 전광판 코트 미리보기 (전광판과 동일한 피치 + 카드 디자인) -->
+    <section class="preview-section" aria-label="전광판 미리보기">
+      <div class="preview-label-row">
+        <span class="preview-label">실시간 전광판 미리보기</span>
+        <span class="preview-count" id="liveCountPill">실시간 연동 중</span>
+      </div>
+      <div class="mini-pitch" id="miniPitch">
+        <div class="pitch-grass"></div>
+        <div class="mini-court-border"></div>
+        <div class="mini-halfway"></div>
+        <div class="mini-circle"></div>
+
+        <div class="msg-card" id="previewCard">
+          <span class="msg-new">NEW</span>
+          <span class="msg-avatar" id="previewAvatar">청</span>
+          <div class="msg-body">
+            <p class="msg-who" id="previewWho"><b>10216</b>청담고 학생</p>
+            <p class="msg-text is-placeholder" id="previewText">여기에 내가 쓴 예방 한마디가 뜹니다!</p>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 입력 폼 카드 -->
+    <main class="form-card">
+      <form id="sloganForm" novalidate>
+        <div class="field-row-2">
+          <div class="field-group">
+            <label for="inputStudentId">학번 <span class="req">*</span></label>
+            <input
+              type="text"
+              id="inputStudentId"
+              name="studentId"
+              inputmode="numeric"
+              autocomplete="off"
+              maxlength="10"
+              placeholder="예: 10216"
+              required
+            >
+          </div>
+
+          <div class="field-group">
+            <label for="inputName">이름 <span class="req">*</span></label>
+            <input
+              type="text"
+              id="inputName"
+              name="name"
+              autocomplete="name"
+              maxlength="15"
+              placeholder="예: 홍길동"
+              required
+            >
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="label-between">
+            <label for="inputSlogan">학교폭력예방문구 <span class="req">*</span></label>
+            <span class="char-counter" id="charCounter">0 / 50</span>
+          </div>
+          <textarea
+            id="inputSlogan"
+            name="text"
+            rows="2"
+            maxlength="50"
+            placeholder="친구에게 전하고 싶은 따뜻한 약속이나 예방 한마디를 적어주세요!"
+            required
+          ></textarea>
+        </div>
+
+        <!-- 빠른 영감 문구 칩 -->
+        <div class="inspire-wrap">
+          <span class="inspire-title">💡 이런 한마디는 어때요? (눌러서 바로 입력)</span>
+          <div class="inspire-chips" id="inspireChips">
+            <button type="button" class="inspire-chip">장난도 상대가 싫으면 폭력이야</button>
+            <button type="button" class="inspire-chip">방관하지 않고 먼저 손 내밀기</button>
+            <button type="button" class="inspire-chip">말 한마디에 존중과 배려 담기</button>
+            <button type="button" class="inspire-chip">폭력엔 레드카드, 우정엔 골인!</button>
+          </div>
+        </div>
+
+        <!-- 에러 / 성공 상태 배너 -->
+        <div class="status-banner hidden" id="statusBanner" role="status" aria-live="polite"></div>
+
+        <button type="submit" class="btn-submit" id="submitBtn">
+          <span class="btn-icon">⚽</span>
+          <span class="btn-label" id="submitBtnLabel">전광판으로 한마디 보내기</span>
+        </button>
+      </form>
+    </main>
+
+    <!-- 방금 코트에 올라온 친구들 한마디 -->
+    <section class="recent-section">
+      <div class="recent-head">
+        <h2>지금 코트에 올라온 한마디</h2>
+        <span class="recent-sub" id="recentTotalText">불러오는 중...</span>
+      </div>
+      <div class="recent-list" id="recentList">
+        <p class="recent-empty">첫 번째 학교폭력예방 한마디의 주인공이 되어보세요!</p>
+      </div>
+    </section>
+
+    <footer class="app-footer">
+      2026 청담고등학교 학교폭력예방 풋살대회 · ONE TEAM FAIR PLAY
+    </footer>
+  </div>
+
+  <script src="slogan.js?v=1"></script>
+</body>
+
+</html>
