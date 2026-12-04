@@ -194,11 +194,11 @@ body {
 }
 
 .bug-team-name {
-  font-weight: 800;
-  font-size: 44px;
-  line-height: 1.08;
-  letter-spacing: -0.03em;
-  max-width: 420px;
+  font-weight: 900;
+  font-size: 58px;
+  line-height: 1.06;
+  letter-spacing: -0.035em;
+  max-width: 508px;
   word-break: keep-all;
   overflow-wrap: anywhere;
   text-wrap: balance;
@@ -209,20 +209,28 @@ body {
 }
 
 .bug-team-name.is-mid {
-  font-size: 33px;
-  line-height: 1.14;
+  font-size: 44px;
+  line-height: 1.1;
 }
 
 .bug-team-name.is-long {
-  font-size: 27px;
-  line-height: 1.18;
+  font-size: 36px;
+  line-height: 1.14;
 }
 
+/* 동그라미 대신 HOME/AWAY 글자에 팀 색을 입혀 구분 */
 .bug-team-role {
-  font-weight: 600;
+  font-weight: 800;
   font-size: 18px;
-  color: var(--mute);
-  letter-spacing: 0;
+  letter-spacing: 0.08em;
+}
+
+.bug-side-1 .bug-team-role {
+  color: var(--t1-ink);
+}
+
+.bug-side-2 .bug-team-role {
+  color: var(--t2-ink);
 }
 
 .crest {
