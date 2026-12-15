@@ -26,14 +26,14 @@ function buildDefaultLockedTournament() {
     return { slotNumber: i + 1, number: i + 1, name: raw, studentNum: m ? m[1] : '-' };
   });
   const teams = [
-    { teamId: 'M_TEAM_1', teamName: '이건 아니지~', seedNumber: 1, division: '남자부', gender: '남', players: mkPlayers(['10728 차예준', '10709 류준우', '10715 백승준', '10730 허재인', '10729 최준하', '10710 문지현']) },
-    { teamId: 'M_TEAM_2', teamName: '방관에 옐로카드 학폭에 레드카드', seedNumber: 2, division: '남자부', gender: '남', players: mkPlayers(['30313 임승환', '30307 서현호', '30309 윤시준', '30213 정현준', '30210 이은찬', '30211 이지후', '30206 송주원']) },
-    { teamId: 'M_TEAM_3', teamName: '학폭금지', seedNumber: 3, division: '남자부', gender: '남', players: mkPlayers(['10216 박주원', '10424 임진묵', '10717 신도윤', '10303 김라준', '10627 정현우', '10406 김상원', '10230 황승욱']) },
-    { teamId: 'M_TEAM_4', teamName: '돈(豚)터치미FC', seedNumber: 4, division: '남자부', gender: '남', players: mkPlayers(['20106 오현민', '20101 고윤성', '20104 신정빈', '20209 이승민', '20110 임건', '20203 김준우', '20111 허원준']) },
-    { teamId: 'M_TEAM_5', teamName: '학교폭력멈춰', seedNumber: 5, division: '남자부', gender: '남', players: mkPlayers(['10225 장현동', '10220 유시훈', '10211 남승윤', '10202 강승현', '10219 안성재', '10214 박서윤', '10211 민현기']) },
-    { teamId: 'M_TEAM_6', teamName: '학교폭력예방 레인져스', seedNumber: 6, division: '남자부', gender: '남', players: mkPlayers(['이동규', '김용환', '지병욱', '이감찬', '이준건', '김건우', '김수환', '김대영']) },
-    { teamId: 'M_TEAM_7', teamName: '학폭하지말라우', seedNumber: 7, division: '남자부', gender: '남', players: mkPlayers(['10820 이서준', '10810 박승원', '10914 오하성', '10306 김종하', '10426 조성우', '10901 고건', '10815 승현욱']) },
-    { teamId: 'M_TEAM_8', teamName: '학폭나빠fc', seedNumber: 8, division: '남자부', gender: '남', players: mkPlayers(['10529 최효준', '10501 강동원', '10530 홍승찬', '10913 서형종', '10922 조현우', '10526 정우현', '10621 오지호']) }
+    { teamId: 'M_TEAM_1', teamName: '이건 아니지~', seedNumber: 1, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['10728 차예준', '10709 류준우', '10715 백승준', '10730 허재인', '10729 최준하', '10710 문지현']) },
+    { teamId: 'M_TEAM_2', teamName: '방관에 옐로카드 학폭에 레드카드', seedNumber: 2, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['30313 임승환', '30307 서현호', '30309 윤시준', '30213 정현준', '30210 이은찬', '30211 이지후', '30206 송주원']) },
+    { teamId: 'M_TEAM_3', teamName: '학폭금지', seedNumber: 3, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['10216 박주원', '10424 임진묵', '10717 신도윤', '10303 김라준', '10627 정현우', '10406 김상원', '10230 황승욱']) },
+    { teamId: 'M_TEAM_4', teamName: '돈(豚)터치미FC', seedNumber: 4, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['20106 오현민', '20101 고윤성', '20104 신정빈', '20209 이승민', '20110 임건', '20203 김준우', '20111 허원준']) },
+    { teamId: 'M_TEAM_5', teamName: '학교폭력멈춰', seedNumber: 5, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['10225 장현동', '10220 유시훈', '10211 남승윤', '10202 강승현', '10219 안성재', '10214 박서윤', '10211 민현기']) },
+    { teamId: 'M_TEAM_6', teamName: '학교폭력예방 레인져스', seedNumber: 6, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['이동규', '김용환', '지병욱', '이감찬', '이준건', '김건우', '김수환', '김대영']) },
+    { teamId: 'M_TEAM_7', teamName: '학폭하지말라우', seedNumber: 7, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['10820 이서준', '10810 박승원', '10914 오하성', '10306 김종하', '10426 조성우', '10901 고건', '10815 승현욱']) },
+    { teamId: 'M_TEAM_8', teamName: '학폭나빠fc', seedNumber: 8, division: '남자부', gender: '남', rosterPlayers: mkPlayers(['10529 최효준', '10501 강동원', '10530 홍승찬', '10913 서형종', '10922 조현우', '10526 정우현', '10621 오지호']) }
   ];
   const tournamentId = 'TRN_2026_OFFICIAL_LOCKED';
   const matches = [

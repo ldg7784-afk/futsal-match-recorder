@@ -74,9 +74,11 @@
 
   function buildPlayersFromTournamentTeams(teamA, teamB) {
     const buildForSide = (teamObj, side) => {
-      const roster = teamObj && Array.isArray(teamObj.rosterPlayers) ? teamObj.rosterPlayers : [];
+      const roster = teamObj && Array.isArray(teamObj.rosterPlayers) && teamObj.rosterPlayers.length > 0
+        ? teamObj.rosterPlayers
+        : (teamObj && Array.isArray(teamObj.players) ? teamObj.players : []);
       if (roster.length > 0) {
-        return roster.slice(0, 7).map((rp, idx) => ({
+        return roster.slice(0, 8).map((rp, idx) => ({
           id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
           name: rp.name || `선수 ${idx + 1}`,
           studentNum: rp.studentNum || '-',
@@ -87,7 +89,7 @@
           fouls: 0,
           redCards: 0,
           isBanned: false,
-          isBench: idx >= 5 // 상위 5명 출전 중, 나머지 2명 후보 선수
+          isBench: idx >= 5 // 상위 5명 출전 중, 나머지 후보 선수
         }));
       }
       return Array.from({ length: 5 }, (_, idx) => ({
@@ -158,7 +160,7 @@
         if (raw) {
           this.data = JSON.parse(raw);
         }
-      } catch (_) {}
+      } catch (_) { }
       return this.data;
     },
 
@@ -267,7 +269,7 @@
         if (window.FutsalCloudSync) {
           window.FutsalCloudSync.push('tournament', this.data, { immediate: true });
         }
-      } catch (_) {}
+      } catch (_) { }
 
       const winnerTeam = this.getTeamById(winnerTeamId);
       return { updated: true, winnerName: winnerTeam ? winnerTeam.teamName : '승리 팀' };
@@ -290,7 +292,7 @@
         const all = this.loadAll();
         all[matchId] = snapshot;
         localStorage.setItem(MATCH_ARCHIVE_KEY, JSON.stringify(all));
-      } catch (_) {}
+      } catch (_) { }
     },
     getMatch(matchId) {
       const all = this.loadAll();
@@ -301,7 +303,7 @@
         const all = this.loadAll();
         delete all[matchId];
         localStorage.setItem(MATCH_ARCHIVE_KEY, JSON.stringify(all));
-      } catch (_) {}
+      } catch (_) { }
     }
   };
 
@@ -1355,9 +1357,9 @@
         </div>
         <div class="bench-players-stack">
           ${hasBench
-            ? bench.map(p => this.createBenchRowHtml(p)).join('')
-            : '<div style="font-size:11.5px; color:#94a3b8; text-align:center; padding:0.4rem;">등록된 후보 선수가 없습니다. 우측 상단 [+ 선수 추가]로 추가할 수 있습니다.</div>'
-          }
+          ? bench.map(p => this.createBenchRowHtml(p)).join('')
+          : '<div style="font-size:11.5px; color:#94a3b8; text-align:center; padding:0.4rem;">등록된 후보 선수가 없습니다. 우측 상단 [+ 선수 추가]로 추가할 수 있습니다.</div>'
+        }
         </div>
       `;
 
@@ -1452,7 +1454,16 @@
       if (!TournamentBridge.isBracketLocked()) return;
 
       const info = TournamentBridge.getMatchInfo(State.activeMatchId);
-      if (info.isAssigned && (State.team1Id !== info.teamAId || State.team2Id !== info.teamBId || State.team1Name !== info.teamAName || State.team2Name !== info.teamBName)) {
+      if (!info.isAssigned) return;
+
+      const isDummyRoster = (State.players || []).length === 0 || (State.players || []).every(p => /^선수\s*\d+$/.test(String(p.name || '').trim()));
+      const hasRealRosterAvailable = Boolean(
+        (info.teamA && ((info.teamA.rosterPlayers && info.teamA.rosterPlayers.length > 0) || (info.teamA.players && info.teamA.players.length > 0))) ||
+        (info.teamB && ((info.teamB.rosterPlayers && info.teamB.rosterPlayers.length > 0) || (info.teamB.players && info.teamB.players.length > 0)))
+      );
+      const teamMismatch = (State.team1Id !== info.teamAId || State.team2Id !== info.teamBId || State.team1Name !== info.teamAName || State.team2Name !== info.teamBName);
+
+      if (teamMismatch || (isDummyRoster && hasRealRosterAvailable)) {
         const hasAnyStats = (State.players || []).some(p => (p.goals || 0) > 0 || (p.assists || 0) > 0 || (p.fouls || 0) > 0);
         State.team1Id = info.teamAId;
         State.team2Id = info.teamBId;
@@ -1465,6 +1476,8 @@
         saveState(true, true);
       }
     }
+
+    syncActiveMatchWithLockedBracket();
 
     // 1. 동일 기기 브로드캐스트 수신
     SyncBus.listen((msg) => {
