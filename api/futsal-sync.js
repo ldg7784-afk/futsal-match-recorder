@@ -19,6 +19,45 @@ const cachedBlobUrls = {
   tournament: null
 };
 
+// Default pinned confirmed 8-team bracket fallback so cold starts never wipe out the locked tournament
+function buildDefaultLockedTournament() {
+  const mkPlayers = (list) => list.map((raw, i) => {
+    const m = String(raw).match(/^(\d{4,6})\s+(.+)$/);
+    return { slotNumber: i + 1, number: i + 1, name: raw, studentNum: m ? m[1] : '-' };
+  });
+  const teams = [
+    { teamId: 'M_TEAM_1', teamName: '이건 아니지~', seedNumber: 1, division: '남자부', gender: '남', players: mkPlayers(['10728 차예준', '10709 류준우', '10715 백승준', '10730 허재인', '10729 최준하', '10710 문지현']) },
+    { teamId: 'M_TEAM_2', teamName: '방관에 옐로카드 학폭에 레드카드', seedNumber: 2, division: '남자부', gender: '남', players: mkPlayers(['30313 임승환', '30307 서현호', '30309 윤시준', '30213 정현준', '30210 이은찬', '30211 이지후', '30206 송주원']) },
+    { teamId: 'M_TEAM_3', teamName: '학폭금지', seedNumber: 3, division: '남자부', gender: '남', players: mkPlayers(['10216 박주원', '10424 임진묵', '10717 신도윤', '10303 김라준', '10627 정현우', '10406 김상원', '10230 황승욱']) },
+    { teamId: 'M_TEAM_4', teamName: '돈(豚)터치미FC', seedNumber: 4, division: '남자부', gender: '남', players: mkPlayers(['20106 오현민', '20101 고윤성', '20104 신정빈', '20209 이승민', '20110 임건', '20203 김준우', '20111 허원준']) },
+    { teamId: 'M_TEAM_5', teamName: '학교폭력멈춰', seedNumber: 5, division: '남자부', gender: '남', players: mkPlayers(['10225 장현동', '10220 유시훈', '10211 남승윤', '10202 강승현', '10219 안성재', '10214 박서윤', '10211 민현기']) },
+    { teamId: 'M_TEAM_6', teamName: '학교폭력예방 레인져스', seedNumber: 6, division: '남자부', gender: '남', players: mkPlayers(['이동규', '김용환', '지병욱', '이감찬', '이준건', '김건우', '김수환', '김대영']) },
+    { teamId: 'M_TEAM_7', teamName: '학폭하지말라우', seedNumber: 7, division: '남자부', gender: '남', players: mkPlayers(['10820 이서준', '10810 박승원', '10914 오하성', '10306 김종하', '10426 조성우', '10901 고건', '10815 승현욱']) },
+    { teamId: 'M_TEAM_8', teamName: '학폭나빠fc', seedNumber: 8, division: '남자부', gender: '남', players: mkPlayers(['10529 최효준', '10501 강동원', '10530 홍승찬', '10913 서형종', '10922 조현우', '10526 정우현', '10621 오지호']) }
+  ];
+  const tournamentId = 'TRN_2026_OFFICIAL_LOCKED';
+  const matches = [
+    { matchId: 'M_M1', division: '남자부', tournamentId, roundNumber: 1, roundName: '남자부 8강', matchNumber: 1, matchLabel: '남자부 8강 제1경기', teamAId: 'M_TEAM_1', teamBId: 'M_TEAM_8', status: '진행', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M5', nextSlot: 'A' },
+    { matchId: 'M_M2', division: '남자부', tournamentId, roundNumber: 1, roundName: '남자부 8강', matchNumber: 2, matchLabel: '남자부 8강 제2경기', teamAId: 'M_TEAM_2', teamBId: 'M_TEAM_7', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M5', nextSlot: 'B' },
+    { matchId: 'M_M3', division: '남자부', tournamentId, roundNumber: 1, roundName: '남자부 8강', matchNumber: 3, matchLabel: '남자부 8강 제3경기', teamAId: 'M_TEAM_3', teamBId: 'M_TEAM_6', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M6', nextSlot: 'A' },
+    { matchId: 'M_M4', division: '남자부', tournamentId, roundNumber: 1, roundName: '남자부 8강', matchNumber: 4, matchLabel: '남자부 8강 제4경기', teamAId: 'M_TEAM_4', teamBId: 'M_TEAM_5', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M6', nextSlot: 'B' },
+    { matchId: 'M_M5', division: '남자부', tournamentId, roundNumber: 2, roundName: '남자부 4강', matchNumber: 5, matchLabel: '남자부 4강 제1경기', teamAId: null, teamBId: null, teamASourceLabel: '남자부 8강 1경기 승자', teamBSourceLabel: '남자부 8강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M7', nextSlot: 'A' },
+    { matchId: 'M_M6', division: '남자부', tournamentId, roundNumber: 2, roundName: '남자부 4강', matchNumber: 6, matchLabel: '남자부 4강 제2경기', teamAId: null, teamBId: null, teamASourceLabel: '남자부 8강 3경기 승자', teamBSourceLabel: '남자부 8강 4경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: 'M_M7', nextSlot: 'B' },
+    { matchId: 'M_M7', division: '남자부', tournamentId, roundNumber: 3, roundName: '남자부 결승', matchNumber: 7, matchLabel: '남자부 대망의 결승전', teamAId: null, teamBId: null, teamASourceLabel: '남자부 4강 1경기 승자', teamBSourceLabel: '남자부 4강 2경기 승자', status: '대기', scoreA: 0, scoreB: 0, winnerTeamId: null, nextMatchId: null, nextSlot: null }
+  ];
+  return {
+    tournament: { tournamentId, name: '2026 청담고 학교폭력예방 풋살대회 (남자부 8강)', createdAt: '2026-12-15T02:00:00.000Z' },
+    seed: 'OFFICIAL-2026-CONFIRMED',
+    isBracketLocked: true,
+    bracketLockedAt: '2026-12-15T02:00:00.000Z',
+    teams,
+    maleTeams: teams,
+    femaleTeams: [],
+    matches,
+    lastConfirmedSummary: null
+  };
+}
+
 // Local fallback cache when BLOB_READ_WRITE_TOKEN is absent (e.g. local dev)
 const memoryFallback = {
   match: null,
@@ -218,12 +257,16 @@ module.exports = async function handler(req, res) {
       readBlobByKey('tournament', token)
     ]);
 
+    const effectiveTournament = (rawTournament && rawTournament.isBracketLocked && Array.isArray(rawTournament.matches) && rawTournament.matches.length > 0)
+      ? rawTournament
+      : buildDefaultLockedTournament();
+
     return res.status(200).json({
       success: true,
       serverNow: nowMs,
       match: projectLiveMatch(rawMatch, nowMs),
       possession: projectLivePossession(rawPoss, nowMs),
-      tournament: rawTournament || null
+      tournament: effectiveTournament
     });
   }
 
