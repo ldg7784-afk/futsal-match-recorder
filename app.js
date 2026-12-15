@@ -449,6 +449,16 @@
         team1Name: info.isAssigned ? info.teamAName : (archived.team1Name || info.teamAName),
         team2Name: info.isAssigned ? info.teamBName : (archived.team2Name || info.teamBName)
       });
+      // 아카이브에 임시 더미 명단('선수 1~5')이 저장되어 있었으면 실제 구글시트 선수 명단으로 자동 교체
+      const isDummyArchived = (State.players || []).length === 0 || (State.players || []).every(p => /^선수\s*\d+$/.test(String(p.name || '').trim()));
+      const hasRealRoster = Boolean(
+        (info.teamA && ((info.teamA.rosterPlayers && info.teamA.rosterPlayers.length > 0) || (info.teamA.players && info.teamA.players.length > 0))) ||
+        (info.teamB && ((info.teamB.rosterPlayers && info.teamB.rosterPlayers.length > 0) || (info.teamB.players && info.teamB.players.length > 0)))
+      );
+      if (isDummyArchived && hasRealRoster) {
+        State.players = buildPlayersFromTournamentTeams(info.teamA, info.teamB);
+        MatchArchive.saveMatch(info.matchId, buildStateData());
+      }
     } else {
       State.sessionId = `match_${info.matchId}_${Date.now()}`;
       State.activeMatchId = info.matchId;
