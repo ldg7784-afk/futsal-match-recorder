@@ -1,5 +1,6 @@
 <!DOCTYPE html>
 <html lang="ko">
+
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
@@ -7,7 +8,9 @@
   <meta name="description" content="학교폭력예방 풋살대회 경기 기록 운영원 전용 앱 - 득점, 도움, 파울(5회 시 자동 퇴장), 출전 불가 및 경기 종료">
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap" rel="stylesheet">
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@500;700&display=swap"
+    rel="stylesheet">
   <link rel="stylesheet" href="style.css">
   <style>
     /* 운영판 추가 확장 스타일 (Tesla Design System 규격) */
@@ -20,20 +23,24 @@
       color: var(--tesla-pewter);
       border: 1px solid var(--tesla-cloud-gray);
     }
+
     .game-status-badge.ended {
       background: #fee2e2;
       color: #b91c1c;
       border-color: #fca5a5;
     }
+
     .btn-end-match {
       background: #171a20;
       color: #ffffff;
       border: 1px solid #171a20;
     }
+
     .btn-end-match:hover {
       background: #b91c1c;
       border-color: #b91c1c;
     }
+
     .player-status-tag {
       font-size: 10px;
       padding: 2px 6px;
@@ -41,21 +48,25 @@
       font-weight: 600;
       display: inline-block;
     }
+
     .status-active {
       background: #ecfdf5;
       color: #047857;
       border: 1px solid #a7f3d0;
     }
+
     .status-suspended {
       background: #fee2e2;
       color: #b91c1c;
       border: 1px solid #fca5a5;
     }
+
     .status-disqualified {
       background: #f3f4f6;
       color: #4b5563;
       border: 1px solid #d1d5db;
     }
+
     /* 슈팅 컨트롤 유닛 (팀 선수 명단 헤더 옆 배치 - 원터치 즉시 조작) */
     .team-header-actions {
       display: flex;
@@ -63,6 +74,7 @@
       gap: 0.5rem;
       flex-wrap: wrap;
     }
+
     .team-shots-ctrl {
       display: inline-flex;
       align-items: center;
@@ -75,6 +87,7 @@
       border-radius: 8px;
       border: 1.5px solid #cbd5e1;
     }
+
     .team-shots-ctrl strong {
       font-family: 'JetBrains Mono', monospace;
       font-size: 14px;
@@ -83,9 +96,11 @@
       text-align: center;
       display: inline-block;
     }
+
     .team-2-header .team-shots-ctrl strong {
       color: #ea580c;
     }
+
     .btn-shot-mini {
       width: 28px;
       height: 28px;
@@ -102,25 +117,31 @@
       justify-content: center;
       transition: all 0.12s ease;
     }
+
     .btn-shot-mini:hover {
       background: #f1f5f9;
       border-color: #94a3b8;
     }
+
     .btn-shot-mini:active {
       transform: scale(0.92);
     }
+
     .btn-shot-mini.plus {
       background: #2563eb;
       border-color: #2563eb;
       color: #ffffff;
     }
+
     .btn-shot-mini.plus:hover {
       background: #1d4ed8;
     }
+
     .team-2-header .btn-shot-mini.plus {
       background: #ea580c;
       border-color: #ea580c;
     }
+
     .team-2-header .btn-shot-mini.plus:hover {
       background: #c2410c;
     }
@@ -133,6 +154,7 @@
       flex-direction: column;
       gap: 0.7rem;
     }
+
     .match-selector-top {
       display: flex;
       align-items: center;
@@ -140,18 +162,21 @@
       flex-wrap: wrap;
       gap: 0.5rem;
     }
+
     .match-selector-title-wrap {
       display: flex;
       align-items: center;
       gap: 0.55rem;
       flex-wrap: wrap;
     }
+
     .match-selector-heading {
       font-size: 13px;
       font-weight: 800;
       color: #0f172a;
       letter-spacing: -0.01em;
     }
+
     .active-match-info-pill {
       font-size: 11.5px;
       font-weight: 700;
@@ -161,26 +186,31 @@
       color: #1d4ed8;
       border: 1px solid #bfdbfe;
     }
+
     .active-match-info-pill.is-final {
       background: #fef2f2;
       color: #b91c1c;
       border-color: #fecaca;
     }
+
     .match-selector-grid {
       display: grid;
       grid-template-columns: repeat(7, minmax(0, 1fr));
       gap: 0.45rem;
     }
+
     @media (max-width: 1180px) {
       .match-selector-grid {
         grid-template-columns: repeat(4, minmax(0, 1fr));
       }
     }
+
     @media (max-width: 680px) {
       .match-selector-grid {
         grid-template-columns: repeat(2, minmax(0, 1fr));
       }
     }
+
     .match-slot-btn {
       text-align: left;
       background: #ffffff;
@@ -194,44 +224,53 @@
       transition: all 0.15s ease;
       font-family: inherit;
     }
+
     .match-slot-btn:hover {
       border-color: #3b82f6;
       background: #f8fafc;
       transform: translateY(-1px);
     }
+
     .match-slot-btn.active {
       border-color: #2563eb;
       background: #eff6ff;
       box-shadow: 0 0 0 2px rgba(37, 99, 235, 0.16);
     }
+
     .match-slot-btn.is-final {
       border-color: #fed7aa;
       background: #fffbeb;
     }
+
     .match-slot-btn.is-final.active {
       border-color: #dc2626;
       background: #fef2f2;
       box-shadow: 0 0 0 2px rgba(220, 38, 38, 0.16);
     }
+
     .match-slot-btn.is-confirmed {
       background: #f0fdf4;
       border-color: #bbf7d0;
     }
+
     .match-slot-head {
       display: flex;
       align-items: center;
       justify-content: space-between;
       gap: 4px;
     }
+
     .match-slot-stage {
       font-size: 11.5px;
       font-weight: 800;
       color: #1e293b;
       white-space: nowrap;
     }
+
     .match-slot-btn.is-final .match-slot-stage {
       color: #b91c1c;
     }
+
     .match-slot-tag {
       font-size: 9.5px;
       font-weight: 700;
@@ -241,18 +280,22 @@
       color: #475569;
       white-space: nowrap;
     }
+
     .match-slot-btn.active .match-slot-tag {
       background: #2563eb;
       color: #ffffff;
     }
+
     .match-slot-btn.is-final.active .match-slot-tag {
       background: #dc2626;
       color: #ffffff;
     }
+
     .match-slot-btn.is-confirmed .match-slot-tag {
       background: #16a34a;
       color: #ffffff;
     }
+
     .match-slot-teams {
       font-size: 11px;
       font-weight: 600;
@@ -262,10 +305,12 @@
       text-overflow: ellipsis;
       white-space: nowrap;
     }
+
     .match-slot-teams.tbd {
       color: #94a3b8;
       font-weight: 500;
     }
+
     .match-slot-meta {
       font-size: 10px;
       color: #64748b;
@@ -284,6 +329,7 @@
       border: 1px solid #e2e8f0;
       margin-bottom: 0.45rem;
     }
+
     .period-tab-btn {
       border: none;
       background: transparent;
@@ -300,36 +346,43 @@
       gap: 4px;
       white-space: nowrap;
     }
+
     .period-tab-btn:hover {
       background: rgba(255, 255, 255, 0.7);
       color: #0f172a;
     }
+
     .period-tab-btn.active {
       background: #1e3a8a;
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(30, 58, 138, 0.25);
     }
+
     .period-tab-btn.rest-tab.active {
       background: #d97706;
       color: #ffffff;
       box-shadow: 0 2px 6px rgba(217, 119, 6, 0.28);
     }
+
     .period-tab-btn .p-dur {
       font-family: 'JetBrains Mono', monospace;
       font-size: 10.5px;
       opacity: 0.88;
     }
+
     .timer-badge.is-rest {
       background: #fef3c7 !important;
       color: #92400e !important;
       border-color: #fcd34d !important;
     }
+
     .team-name-input.locked-team-input {
       background: transparent;
       border-color: transparent !important;
       cursor: default;
       pointer-events: none;
     }
+
     .bracket-lock-chip {
       display: inline-flex;
       align-items: center;
@@ -342,6 +395,7 @@
       color: #047857;
       border: 1px solid #6ee7b7;
     }
+
     .bracket-lock-chip.hidden {
       display: none;
     }
@@ -361,10 +415,12 @@
       transition: all 0.14s ease;
       text-align: left;
     }
+
     .player-name-btn:hover {
       background: #eff6ff;
       border-color: #bfdbfe;
     }
+
     .player-jersey-pill {
       display: inline-flex;
       align-items: center;
@@ -378,9 +434,11 @@
       color: #ffffff;
       white-space: nowrap;
     }
+
     .team-2-column .player-jersey-pill {
       background: #c2410c;
     }
+
     .player-jersey-hint {
       font-size: 10px;
       color: #94a3b8;
@@ -399,17 +457,20 @@
       margin-bottom: 0.45rem;
       letter-spacing: -0.01em;
     }
+
     .lineup-zone-header.active-zone {
       background: #ecfdf5;
       color: #065f46;
       border: 1px solid #a7f3d0;
     }
+
     .lineup-zone-header.bench-zone {
       background: #fffbeb;
       color: #92400e;
       border: 1px solid #fde68a;
       margin-top: 0.85rem;
     }
+
     .bench-players-stack {
       display: flex;
       flex-direction: column;
@@ -419,6 +480,7 @@
       border-radius: 10px;
       padding: 0.55rem;
     }
+
     .bench-player-card {
       background: #ffffff;
       border: 1px solid #e2e8f0;
@@ -430,18 +492,21 @@
       gap: 0.5rem;
       transition: all 0.15s ease;
     }
+
     .bench-player-card.sub-target-highlight,
     .player-card.sub-target-highlight {
       border: 2px solid #16a34a !important;
       background: #f0fdf4 !important;
       box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.18);
     }
+
     .bench-player-card.sub-source-selected,
     .player-card.sub-source-selected {
       border: 2px solid #2563eb !important;
       background: #eff6ff !important;
       box-shadow: 0 0 0 3px rgba(37, 99, 235, 0.16);
     }
+
     .bench-stats-mini {
       font-size: 11px;
       color: #64748b;
@@ -450,12 +515,14 @@
       flex-wrap: wrap;
       margin-top: 2px;
     }
+
     .card-top-right-btns {
       display: flex;
       align-items: center;
       gap: 5px;
       flex-shrink: 0;
     }
+
     .btn-sub-action {
       font-family: inherit;
       font-size: 11px;
@@ -469,27 +536,32 @@
       transition: all 0.14s ease;
       white-space: nowrap;
     }
+
     .btn-sub-action:hover {
       background: #2563eb;
       color: #ffffff;
       border-color: #2563eb;
     }
+
     .btn-sub-action.btn-sub-in {
       background: #ecfdf5;
       color: #047857;
       border-color: #6ee7b7;
     }
+
     .btn-sub-action.btn-sub-in:hover,
     .btn-sub-action.btn-sub-confirm {
       background: #16a34a;
       color: #ffffff;
       border-color: #16a34a;
     }
+
     .btn-sub-action.btn-sub-cancel-self {
       background: #64748b;
       color: #ffffff;
       border-color: #64748b;
     }
+
     .sub-active-banner {
       display: flex;
       align-items: center;
@@ -504,6 +576,7 @@
       font-weight: 700;
       box-shadow: 0 4px 12px rgba(30, 58, 138, 0.22);
     }
+
     .sub-active-banner button {
       background: rgba(255, 255, 255, 0.18);
       border: 1px solid rgba(255, 255, 255, 0.35);
@@ -514,6 +587,7 @@
       font-weight: 700;
       cursor: pointer;
     }
+
     .sub-toast-floating {
       position: fixed;
       left: 50%;
@@ -531,6 +605,7 @@
       pointer-events: none;
       transition: opacity 0.25s ease;
     }
+
     .sub-toast-floating.hidden {
       display: none;
     }
@@ -542,6 +617,7 @@
       gap: 0.5rem;
       margin: 0.75rem 0 1rem;
     }
+
     .jersey-num-pick-btn {
       height: 48px;
       border-radius: 10px;
@@ -554,18 +630,21 @@
       cursor: pointer;
       transition: all 0.12s ease;
     }
+
     .jersey-num-pick-btn:hover {
       background: #eff6ff;
       border-color: #3b82f6;
       color: #1d4ed8;
       transform: translateY(-1px);
     }
+
     .jersey-num-pick-btn.selected {
       background: #1d4ed8;
       border-color: #1d4ed8;
       color: #ffffff;
       box-shadow: 0 4px 10px rgba(29, 78, 216, 0.28);
     }
+
     .custom-jersey-row {
       display: flex;
       gap: 0.5rem;
@@ -573,6 +652,7 @@
       padding-top: 0.75rem;
       border-top: 1px solid #e2e8f0;
     }
+
     .custom-jersey-row input {
       flex: 1;
       height: 40px;
@@ -584,6 +664,7 @@
     }
   </style>
 </head>
+
 <body>
   <div class="app-container">
     <!-- 1. 최상단 헤더 -->
@@ -635,7 +716,8 @@
           <span class="team-sub-badge">TEAM 1</span>
         </div>
         <div class="team-big-score" id="team1Score">0</div>
-        <div class="team-fouls-summary">팀 파울: <strong id="team1TotalFouls">0</strong>회 | 퇴장: <strong id="team1TotalRed">0</strong>명</div>
+        <div class="team-fouls-summary">팀 파울: <strong id="team1TotalFouls">0</strong>회 | 퇴장: <strong
+            id="team1TotalRed">0</strong>명</div>
       </div>
 
       <!-- 중앙 전·후반 / 하프타임 정밀 타이머 -->
@@ -705,7 +787,8 @@
           <span class="team-sub-badge">TEAM 2</span>
         </div>
         <div class="team-big-score" id="team2Score">0</div>
-        <div class="team-fouls-summary">팀 파울: <strong id="team2TotalFouls">0</strong>회 | 퇴장: <strong id="team2TotalRed">0</strong>명</div>
+        <div class="team-fouls-summary">팀 파울: <strong id="team2TotalFouls">0</strong>회 | 퇴장: <strong
+            id="team2TotalRed">0</strong>명</div>
       </div>
     </section>
 
@@ -812,6 +895,7 @@
   <div id="subToastBanner" class="sub-toast-floating hidden"></div>
 
   <script src="futsal-sync.js?v=3"></script>
-  <script src="app.js?v=9"></script>
+  <script src="app.js?v=10"></script>
 </body>
+
 </html>

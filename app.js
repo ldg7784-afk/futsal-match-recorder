@@ -1489,6 +1489,170 @@
 
     syncActiveMatchWithLockedBracket();
 
+    // =========================================================================
+    // 구글시트 선수 명단 실시간 자동 연동 (대진표는 고정 유지 · 학생 이름만 시트 수정 즉시 반영)
+    // =========================================================================
+    const SheetRosterLiveSync = {
+      isFetching: false,
+      normName(s) {
+        return String(s || '').replace(/\s+/g, '').toLowerCase();
+      },
+      extractRosterFromRow(row) {
+        const keys = Object.keys(row || {});
+        const players = [];
+        for (let slot = 1; slot <= 10; slot++) {
+          const slotRegex = new RegExp(`^(?!.*대표).*선수\\s*0?${slot}(?:\\b|[^0-9]|$)`, 'i');
+          const matchedKeys = keys.filter(k => slotRegex.test(k.trim()));
+          if (matchedKeys.length === 0) continue;
+
+          let playerName = '';
+          let studentNum = '';
+          for (const k of matchedKeys) {
+            const val = String(row[k] ?? '').trim();
+            if (!val) continue;
+            if (/학번|번호|id/i.test(k) && !/이름|성명/i.test(k)) {
+              studentNum = val;
+            } else {
+              const numMatch = val.match(/(\d{4,6})/);
+              if (numMatch) {
+                studentNum = studentNum || numMatch[1];
+                const cleanedName = val
+                  .replace(numMatch[1], '')
+                  .replace(/[()[\]\-\/,:]/g, ' ')
+                  .replace(/\s+/g, ' ')
+                  .trim();
+                playerName = cleanedName ? `${numMatch[1]} ${cleanedName}` : val;
+              } else {
+                playerName = val.replace(/\s+/g, ' ').trim();
+              }
+            }
+          }
+          if (playerName) {
+            const cleanDisplay = playerName.replace(/<[^>]*>?/gm, '').trim();
+            if (!players.some(p => p.name === cleanDisplay)) {
+              players.push({
+                slotNumber: players.length + 1,
+                number: players.length + 1,
+                name: cleanDisplay,
+                studentNum: studentNum || '-'
+              });
+            }
+          }
+        }
+        return players;
+      },
+      async syncNow() {
+        if (this.isFetching) return;
+        this.isFetching = true;
+        try {
+          const res = await fetch(`/api/sheet?t=${Date.now()}`, { cache: 'no-store' });
+          if (!res.ok) return;
+          const json = await res.json();
+          if (!json || !json.success || !Array.isArray(json.rows) || json.rows.length === 0) return;
+
+          const teamRosterMap = new Map();
+          json.rows.forEach(row => {
+            const keys = Object.keys(row || {});
+            const teamKey = keys.find(k => k.replace(/\s+/g, '').includes('팀이름')) || keys.find(k => k.includes('팀'));
+            const tName = teamKey ? String(row[teamKey] || '').trim() : '';
+            if (!tName) return;
+            const roster = this.extractRosterFromRow(row);
+            if (roster.length > 0) {
+              teamRosterMap.set(this.normName(tName), roster);
+            }
+          });
+          if (teamRosterMap.size === 0) return;
+
+          // 1) 로컬 토너먼트 캐시의 각 팀 rosterPlayers를 최신 시트 명단으로 갱신 (대진 매치업은 그대로 유지)
+          TournamentBridge.load();
+          if (TournamentBridge.data && Array.isArray(TournamentBridge.data.teams)) {
+            let trnChanged = false;
+            TournamentBridge.data.teams.forEach(t => {
+              const fresh = teamRosterMap.get(this.normName(t.teamName));
+              if (fresh && fresh.length > 0) {
+                const prevSig = JSON.stringify((t.rosterPlayers || []).map(p => p.name));
+                const nextSig = JSON.stringify(fresh.map(p => p.name));
+                if (prevSig !== nextSig) {
+                  t.rosterPlayers = fresh;
+                  trnChanged = true;
+                }
+              }
+            });
+            if (trnChanged) {
+              TournamentBridge.data.maleTeams = TournamentBridge.data.teams;
+              try {
+                localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentBridge.data));
+              } catch (_) {}
+            }
+          }
+
+          // 2) 현재 화면에 열려 있는 경기(team1 / team2)의 선수 명단도 즉시 동기화 (등번호·골·도움·파울·교체상태 보존!)
+          let activeChanged = false;
+          const syncSide = (teamSide, teamName) => {
+            const freshRoster = teamRosterMap.get(this.normName(teamName));
+            if (!freshRoster || freshRoster.length === 0) return;
+
+            const currentSidePlayers = (State.players || []).filter(p => p.team === teamSide);
+            const otherSidePlayers = (State.players || []).filter(p => p.team !== teamSide);
+
+            const prevNames = currentSidePlayers.map(p => p.name);
+            const nextNames = freshRoster.slice(0, 8).map(p => p.name);
+            if (JSON.stringify(prevNames) === JSON.stringify(nextNames)) return;
+
+            const hasAnyStats = currentSidePlayers.some(p => (p.goals || 0) > 0 || (p.assists || 0) > 0 || (p.fouls || 0) > 0 || (p.redCards || 0) > 0);
+            const updatedSide = freshRoster.slice(0, 8).map((rp, idx) => {
+              const prevSameName = currentSidePlayers.find(p => p.name === rp.name);
+              const prevSlot = prevSameName || (hasAnyStats ? currentSidePlayers[idx] : null);
+              if (prevSlot) {
+                return {
+                  ...prevSlot,
+                  name: rp.name,
+                  studentNum: rp.studentNum || '-'
+                };
+              }
+              return {
+                id: `t${teamSide}_p${idx + 1}_${Date.now()}_${idx}`,
+                name: rp.name,
+                studentNum: rp.studentNum || '-',
+                number: rp.number || rp.slotNumber || (idx + 1),
+                team: teamSide,
+                goals: 0,
+                assists: 0,
+                fouls: 0,
+                redCards: 0,
+                isBanned: false,
+                isBench: idx >= 5
+              };
+            });
+
+            State.players = teamSide === '1'
+              ? [...updatedSide, ...otherSidePlayers]
+              : [...otherSidePlayers, ...updatedSide];
+            activeChanged = true;
+          };
+
+          syncSide('1', State.team1Name);
+          syncSide('2', State.team2Name);
+
+          if (activeChanged) {
+            normalizeTeamBenchFlags(State.players);
+            MatchArchive.saveMatch(State.activeMatchId, buildStateData());
+            OperatorManager.render();
+            saveState(true, true);
+          }
+        } catch (_) {
+          // 일시적 네트워크 오류 무시 후 다음 15초 주기에 자동 재시도
+        } finally {
+          this.isFetching = false;
+        }
+      }
+    };
+
+    SheetRosterLiveSync.syncNow();
+    setInterval(() => {
+      if (!document.hidden) SheetRosterLiveSync.syncNow();
+    }, 15000);
+
     // 1. 동일 기기 브로드캐스트 수신
     SyncBus.listen((msg) => {
       if (!msg) return;

@@ -86,8 +86,8 @@
       const keys = Object.keys(rawRow);
       const players = [];
 
-      for (let slot = 1; slot <= 7; slot++) {
-        // '대표 선수'가 포함된 컬럼명은 무조건 제외하고, 정확히 선수1 ~ 선수7 컬럼만 매칭
+      for (let slot = 1; slot <= 10; slot++) {
+        // '대표 선수'가 포함된 컬럼명은 무조건 제외하고, 정확히 선수1 ~ 선수10 컬럼만 매칭
         const slotRegex = new RegExp(`^(?!.*대표).*선수\\s*0?${slot}(?:\\b|[^0-9]|$)`, 'i');
         const matchedKeys = keys.filter(k => slotRegex.test(k.trim()));
 
@@ -102,31 +102,33 @@
 
           if (/학번|번호|id/i.test(k) && !/이름|성명/i.test(k)) {
             studentNum = val;
-          } else if (/이름|성명/i.test(k)) {
-            playerName = val;
           } else {
-            // 단일 컬럼(예: "선수1" -> "10101 김민준" 또는 "김민준(10101)" 또는 "김민준") 파싱
-            const numMatch = val.match(/\b(\d{4,6})\b/);
+            // "10728/차예준", "10406김상원", "10216 박주원", "이동규" 등을 깔끔하게 정규화
+            const numMatch = val.match(/(\d{4,6})/);
             if (numMatch) {
               studentNum = studentNum || numMatch[1];
               const cleanedName = val
                 .replace(numMatch[1], '')
                 .replace(/[()[\]\-\/,:]/g, ' ')
+                .replace(/\s+/g, ' ')
                 .trim();
-              if (cleanedName) playerName = cleanedName;
+              playerName = cleanedName ? `${numMatch[1]} ${cleanedName}` : val;
             } else {
-              playerName = val;
+              playerName = val.replace(/\s+/g, ' ').trim();
             }
           }
         }
 
         if (playerName) {
-          players.push({
-            slotNumber: slot,
-            number: slot,
-            name: playerName.replace(/<[^>]*>?/gm, '').trim(),
-            studentNum: studentNum || ''
-          });
+          const cleanDisplay = playerName.replace(/<[^>]*>?/gm, '').trim();
+          if (!players.some(existing => existing.name === cleanDisplay)) {
+            players.push({
+              slotNumber: players.length + 1,
+              number: players.length + 1,
+              name: cleanDisplay,
+              studentNum: studentNum || '-'
+            });
+          }
         }
       }
 
@@ -1328,13 +1330,39 @@
           // 연습용 샘플을 일부러 불러온 상태가 아니고 실제 시트와 다르면 자동 반영
           if (!isSampleLoaded || liveRes.totalCount > 0) {
             TournamentStore.state.validationResult = liveRes;
-            if (liveRes.totalCount === 0 && !TournamentStore.state.seed) {
+
+            // ★ 대진표(팀 매치업)는 영구 고정하되, 각 팀의 학생 명단(rosterPlayers)은 구글시트에서 항상 실시간 동기화!
+            let rostersUpdated = false;
+            if (Array.isArray(TournamentStore.state.teams) && Array.isArray(liveRes.maleTeams) && liveRes.maleTeams.length > 0) {
+              const norm = s => String(s || '').replace(/\s+/g, '').toLowerCase();
+              const sheetTeamMap = new Map();
+              liveRes.maleTeams.forEach(st => {
+                if (st && st.teamName && Array.isArray(st.rosterPlayers) && st.rosterPlayers.length > 0) {
+                  sheetTeamMap.set(norm(st.teamName), st.rosterPlayers);
+                }
+              });
+
+              TournamentStore.state.teams.forEach(t => {
+                const freshRoster = sheetTeamMap.get(norm(t.teamName));
+                if (freshRoster && freshRoster.length > 0) {
+                  const prevSig = JSON.stringify((t.rosterPlayers || []).map(p => p.name));
+                  const nextSig = JSON.stringify(freshRoster.map(p => p.name));
+                  if (prevSig !== nextSig) {
+                    t.rosterPlayers = freshRoster;
+                    rostersUpdated = true;
+                  }
+                }
+              });
+              TournamentStore.state.maleTeams = TournamentStore.state.teams;
+            }
+
+            if (liveRes.totalCount === 0 && !TournamentStore.state.seed && !TournamentStore.state.isBracketLocked) {
               TournamentStore.state.teams = [];
               TournamentStore.state.maleTeams = [];
               TournamentStore.state.femaleTeams = [];
               TournamentStore.state.matches = BracketGeneratorModule.createEmptyBracketSkeleton();
             }
-            if (prevNames !== nextNames) {
+            if (prevNames !== nextNames || rostersUpdated) {
               TournamentStore.save();
             }
             this.renderAll();
