@@ -868,8 +868,8 @@ body {
 
 .msg-avatar {
   flex-shrink: 0;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
   background: var(--bg);
   color: #fff;
@@ -877,7 +877,7 @@ body {
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 19px;
+  font-size: 21px;
 }
 
 .msg-body {
@@ -885,18 +885,18 @@ body {
 }
 
 .msg-who {
-  font-weight: 700;
-  font-size: 14px;
+  font-weight: 800;
+  font-size: 19px;
   line-height: 1.2;
-  color: #5b616c;
-  margin-bottom: 2px;
+  color: #334155;
+  margin-bottom: 3px;
   white-space: nowrap;
 }
 
 .msg-who b {
-  font-weight: 800;
-  color: #3b4049;
-  margin-right: 6px;
+  font-weight: 900;
+  color: #0f172a;
+  margin-right: 7px;
 }
 
 .msg-text {
