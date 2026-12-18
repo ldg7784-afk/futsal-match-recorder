@@ -167,7 +167,7 @@
     e.preventDefault();
     hideStatus();
 
-    const studentId = elStudentId.value.replace(/\s+/g, '').trim();
+    const studentId = elStudentId.value.replace(/\s+/g, ' ').trim();
     const name = elName.value.replace(/\s+/g, ' ').trim();
     const text = elSlogan.value.replace(/\s+/g, ' ').trim();
 

@@ -430,11 +430,16 @@
     const info = TournamentBridge.getMatchInfo(matchId);
     const rules = getPeriodRules(info.isFinal);
 
-    // 2. 아카이브에 기존 기록이 있는지 확인 (팀 대진이 바뀌지 않았다면 그대로 복구)
+    // 2. 아카이브에 기존 기록이 있는지 확인 (팀 ID와 팀명이 모두 동일할 때만 기존 기록 복구)
     const archived = !forceFresh ? MatchArchive.getMatch(matchId) : null;
     const sameTeams = archived && (
       (!info.isAssigned) ||
-      (archived.team1Id === info.teamAId && archived.team2Id === info.teamBId)
+      (
+        archived.team1Id === info.teamAId &&
+        archived.team2Id === info.teamBId &&
+        archived.team1Name === info.teamAName &&
+        archived.team2Name === info.teamBName
+      )
     );
 
     if (archived && sameTeams) {
@@ -1475,12 +1480,15 @@
 
       if (teamMismatch || (isDummyRoster && hasRealRosterAvailable)) {
         const hasAnyStats = (State.players || []).some(p => (p.goals || 0) > 0 || (p.assists || 0) > 0 || (p.fouls || 0) > 0);
+        const nameChanged = (State.team1Name !== info.teamAName || State.team2Name !== info.teamBName);
         State.team1Id = info.teamAId;
         State.team2Id = info.teamBId;
         State.team1Name = info.teamAName;
         State.team2Name = info.teamBName;
-        if (!hasAnyStats) {
+        // 대진 팀 자체가 바뀌었거나 아직 기록이 없으면 새 팀의 구글시트 선수 명단으로 즉시 교체
+        if (nameChanged || !hasAnyStats) {
           State.players = buildPlayersFromTournamentTeams(info.teamA, info.teamB);
+          MatchArchive.saveMatch(State.activeMatchId, buildStateData());
         }
         OperatorManager.render();
         saveState(true, true);

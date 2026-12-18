@@ -371,7 +371,7 @@ module.exports = async function handler(req, res) {
       try { body = JSON.parse(body); } catch (_) { body = null; }
     }
 
-    const studentId = String(body?.studentId || '').replace(/\s+/g, '').trim().slice(0, 15);
+    const studentId = String(body?.studentId || '').replace(/\s+/g, ' ').trim().slice(0, 15);
     const name = String(body?.name || '').replace(/\s+/g, ' ').trim().slice(0, 20);
     const text = String(body?.text || '').replace(/\s+/g, ' ').trim().slice(0, 80);
 
