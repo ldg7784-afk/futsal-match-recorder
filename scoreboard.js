@@ -717,22 +717,21 @@
   const SloganBoard = {
     SHEET_ID: '1IPYqcjEFOInQ1SV8BQDtk9lTliQx5Nm7qGh-yigBX9g',
     POLL_MS: 1200,
-    CYCLE_MS: 4200,
+    CYCLE_MS: 8000,
     HOLD_AFTER_NEW_MS: 10000,
-    // 1168x640 축구장: 정중앙(센터 서클)에서 시작해 바깥 사이드로 방사형으로 퍼지는 10개 말풍선 슬롯
-    // - 1번째 문구가 정중앙에 먼저 떠서 시선을 확 끌고, 이후 위·아래·좌·우 사이드로 자연스럽게 확장
-    // - 말풍선 모서리는 자연스럽게 살짝 겹칠 수 있되 본문 텍스트와 우측 상단 QR은 가리지 않음
+    // 1168x640 축구장: 정중앙(센터 서클)에서 바깥 사이드로 퍼지는 10개 한줄 말풍선 슬롯
+    // - 문구가 길어도 항상 1줄 유지 (우측 슬롯은 right 기준으로 배치해 화면 밖 잘림 방지, 상단은 QR 회피)
     SLOTS: [
-      { x: 385, y: 242, maxW: 445 }, // 0: 정중앙 센터 서클 (첫 문구 히어로)
-      { x: 468, y: 132, maxW: 432 }, // 1: 중앙 상단 (QR 좌측)
-      { x: 350, y: 388, maxW: 430 }, // 2: 중앙 하단
-      { x: 24, y: 274, maxW: 352 }, // 3: 좌측 중앙 사이드
-      { x: 755, y: 332, maxW: 385 }, // 4: 우측 중앙 사이드 (QR 아래)
-      { x: 26, y: 28, maxW: 415 }, // 5: 좌측 상단 사이드
-      { x: 468, y: 26, maxW: 438 }, // 6: 상단 중앙 (QR 좌측)
-      { x: 28, y: 498, maxW: 440 }, // 7: 좌측 하단 사이드
-      { x: 645, y: 498, maxW: 490 }, // 8: 우측 하단 사이드
-      { x: 26, y: 138, maxW: 422 } // 9: 좌측 중상단 사이드
+      { x: 320, y: 246, maxW: 810, targetX: 480 },       // 0: 정중앙 센터 서클 (첫 문구 히어로)
+      { right: 254, y: 126, maxW: 880, targetX: 640 },   // 1: 중앙 상단 (QR 좌측 정렬)
+      { x: 310, y: 392, maxW: 820, targetX: 520 },       // 2: 중앙 하단
+      { x: 24, y: 282, maxW: 760, targetX: 160 },        // 3: 좌측 중앙 사이드
+      { right: 26, y: 332, maxW: 820, targetX: 900 },    // 4: 우측 중앙 사이드 (QR 아래)
+      { x: 26, y: 28, maxW: 880, targetX: 180 },         // 5: 좌측 상단 사이드
+      { right: 254, y: 26, maxW: 880, targetX: 660 },    // 6: 상단 중앙 (QR 좌측 정렬)
+      { x: 26, y: 508, maxW: 820, targetX: 200 },        // 7: 좌측 하단 사이드
+      { right: 26, y: 508, maxW: 840, targetX: 880 },    // 8: 우측 하단 사이드
+      { x: 26, y: 142, maxW: 860, targetX: 180 }         // 9: 좌측 중상단 사이드
     ],
     QR_ORIGIN: { x: 1036, y: 160 },
     zCounter: 20,
@@ -994,7 +993,7 @@
       });
     },
 
-    // 새 한마디가 없으면 화면에 없는 지난 한마디를 6초마다 선입선출(FIFO)로 교체 순환
+    // 새 한마디가 없을 때 약 8초마다 딱 1장씩 선입선출(FIFO)로 부드럽게 순환 교체 (동시 교체 없음)
     cycle() {
       if (document.hidden || this.isPlacing || this.queue.length > 0) return;
       if (this.entries.length <= this.SLOTS.length) return;
@@ -1007,11 +1006,22 @@
         if (!visible.has(item.key)) {
           this.rotationIndex = (this.rotationIndex + n + 1) % total;
           const { slot, evicted } = this.pickNextSlotFifo();
+          this.isPlacing = true;
           if (evicted) {
             this.evictSlotAnimated(slot);
-            setTimeout(() => this.placeNote(item, slot, { animate: true }), 320);
+            setTimeout(() => {
+              this.placeNote(item, slot, { animate: true });
+              setTimeout(() => {
+                this.isPlacing = false;
+                this.drainQueue();
+              }, 450);
+            }, 260);
           } else {
             this.placeNote(item, slot, { animate: true });
+            setTimeout(() => {
+              this.isPlacing = false;
+              this.drainQueue();
+            }, 450);
           }
           return;
         }
@@ -1033,11 +1043,18 @@
       const whoHtml = (item.studentId || item.name)
         ? `${item.studentId ? `<b>${escapeHtml(item.studentId)}</b>` : ''}${escapeHtml(item.name)}`
         : '청담고 학생';
+      const textLen = String(item.text || '').length;
+      const textSizeClass = textLen >= 34 ? ' is-long' : (textLen >= 22 ? ' is-mid' : '');
+
       const note = document.createElement('div');
       note.className = `msg-card${animate ? ' is-landing' : ''}`;
       note.dataset.slot = String(slot);
       note.dataset.key = item.key;
-      note.style.left = `${pos.x}px`;
+      if (typeof pos.right === 'number') {
+        note.style.right = `${pos.right}px`;
+      } else {
+        note.style.left = `${pos.x}px`;
+      }
       note.style.top = `${pos.y}px`;
       note.style.maxWidth = `${pos.maxW}px`;
       note.style.zIndex = String(++this.zCounter);
@@ -1046,7 +1063,7 @@
         <span class="msg-avatar">${escapeHtml(initial)}</span>
         <div class="msg-body">
           <p class="msg-who">${whoHtml}</p>
-          <p class="msg-text">${escapeHtml(item.text)}</p>
+          <p class="msg-text${textSizeClass}">${escapeHtml(item.text)}</p>
         </div>`;
       layer.appendChild(note);
       this.slotKeys[slot] = item.key;
@@ -1063,8 +1080,9 @@
       const w = pitch.clientWidth || 1168;
       const h = pitch.clientHeight || 640;
       svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
+      const slotPos = this.SLOTS[slot];
       const from = { x: this.QR_ORIGIN.x, y: this.QR_ORIGIN.y };
-      const to = { x: this.SLOTS[slot].x + 42, y: this.SLOTS[slot].y + 42 };
+      const to = { x: slotPos.targetX || ((slotPos.x || 400) + 42), y: slotPos.y + 38 };
       const ctrl = { x: (from.x + to.x) / 2, y: Math.min(from.y, to.y) - h * 0.2 };
 
       const ns = 'http://www.w3.org/2000/svg';
