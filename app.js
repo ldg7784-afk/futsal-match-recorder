@@ -269,12 +269,28 @@
         if (window.FutsalCloudSync) {
           window.FutsalCloudSync.push('tournament', this.data, { immediate: true });
         }
+        // 클라우드 서버(/api/futsal-sync)에도 즉시 확실하게 저장하여 다른 기기 대진표에도 자동 반영
+        fetch('/api/futsal-sync', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            type: 'tournament',
+            clientId: (window.FutsalCloudSync && window.FutsalCloudSync.clientId) || 'match_confirm',
+            data: this.data
+          })
+        }).catch(() => {});
       } catch (_) { }
 
       const winnerTeam = this.getTeamById(winnerTeamId);
-      return { updated: true, winnerName: winnerTeam ? winnerTeam.teamName : '승리 팀' };
+      return { updated: true, winnerName: winnerTeam ? winnerTeam.teamName : '승리 팀', data: this.data };
     }
   };
+
+  function isCurrentMatchLocked() {
+    if (State.isMatchEnded) return true;
+    const info = TournamentBridge.getMatchInfo(State.activeMatchId);
+    return Boolean(info && info.status === '확정');
+  }
 
   // 경기별 로컬 아카이브 (다른 경기로 전환했다가 돌아와도 기록 유지)
   const MatchArchive = {
@@ -694,6 +710,7 @@
     },
 
     start(resume = false) {
+      if (isCurrentMatchLocked()) return;
       const timer = State.timer;
       const rules = getPeriodRules(State.isFinalMatch);
       const defaultSec = rules[timer.period || 'first_half'] || rules.first_half;
@@ -737,6 +754,7 @@
     },
 
     reset(sec) {
+      if (isCurrentMatchLocked()) return;
       const rules = getPeriodRules(State.isFinalMatch);
       const targetSec = typeof sec === 'number' ? sec : rules[State.timer.period || 'first_half'];
       this.pause(false);
@@ -983,6 +1001,7 @@
 
       // 스탯 · 등번호 · 선수 교체 이벤트 위임
       const handleAction = (e) => {
+        if (isCurrentMatchLocked()) return;
         const cancelSubBtn = e.target.closest('[data-cancel-sub]');
         if (cancelSubBtn) {
           SubMode.cancel();
@@ -1133,51 +1152,74 @@
     bindEndMatch() {
       const endBtn = document.getElementById('endMatchBtn');
 
-      endBtn.addEventListener('click', () => {
-        if (!State.isMatchEnded) {
-          let score1 = 0, score2 = 0;
-          State.players.forEach(p => {
-            if (p.team === '1') score1 += (p.goals || 0);
-            else score2 += (p.goals || 0);
-          });
+      endBtn.addEventListener('click', async () => {
+        if (isCurrentMatchLocked()) {
+          alert('🔒 이미 경기 종료가 확정된 경기입니다. 확정된 경기는 수정할 수 없습니다.\n상단에서 다음 경기를 선택해 운영해 주세요.');
+          return;
+        }
 
-          if (confirm(`[${State.matchLabel}] (${State.team1Name} ${score1} : ${score2} ${State.team2Name})\n경기를 정식 종료하시겠습니까?\n학생 전광판에 최종 결과가 표시되며, 대진표에도 결과가 자동 반영됩니다.`)) {
-            State.isMatchEnded = true;
-            TimerModule.pause(false);
+        let score1 = 0, score2 = 0;
+        State.players.forEach(p => {
+          if (p.team === '1') score1 += (p.goals || 0);
+          else score2 += (p.goals || 0);
+        });
 
-            // 대진표 자동 확정 연동
-            let bracketMsg = '';
-            const info = TournamentBridge.getMatchInfo(State.activeMatchId);
-            if (info.isAssigned && info.status !== '확정') {
-              let tieWinnerId = null;
-              if (score1 === score2) {
-                const pickA = confirm(
-                  `현재 점수가 ${score1} : ${score2} 동점입니다.\n대진표 다음 라운드 진출팀(승부차기 승리)으로 [${State.team1Name}] 팀을 확정할까요?\n(취소를 누르면 [${State.team2Name}] 팀이 진출합니다.)`
-                );
-                tieWinnerId = pickA ? info.teamAId : info.teamBId;
-              }
-              const res = TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
-              if (res && res.updated) {
-                bracketMsg = `\n\n🏆 대진표 자동 반영 완료: [${res.winnerName}] 다음 라운드 진출!`;
+        if (!confirm(
+          `[${State.matchLabel}] (${State.team1Name} ${score1} : ${score2} ${State.team2Name})\n` +
+          `경기를 최종 종료 확정하시겠습니까?\n\n` +
+          `• 확정 후에는 이 경기의 점수·파울·선수 기록을 수정할 수 없습니다.\n` +
+          `• 대진표에 결과와 다음 라운드 진출팀이 자동으로 반영됩니다.`
+        )) {
+          return;
+        }
+
+        // 대진표 데이터가 로컬에 아직 없으면 클라우드에서 먼저 불러온 뒤 확정 반영
+        TournamentBridge.load();
+        if (!TournamentBridge.data || !Array.isArray(TournamentBridge.data.matches)) {
+          try {
+            const syncRes = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
+            if (syncRes.ok) {
+              const syncJson = await syncRes.json();
+              if (syncJson && syncJson.tournament) {
+                TournamentBridge.data = syncJson.tournament;
+                localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(syncJson.tournament));
               }
             }
+          } catch (_) {}
+        }
 
-            saveState(true, true);
-            this.render();
-            renderMatchSelector();
-            alert(`경기가 종료되었습니다. 학생 전광판에서 최종 결과를 확인하실 수 있습니다.${bracketMsg}`);
+        let bracketMsg = '';
+        const info = TournamentBridge.getMatchInfo(State.activeMatchId);
+        if (info.isAssigned && info.status !== '확정') {
+          let tieWinnerId = null;
+          if (score1 === score2) {
+            const pickA = confirm(
+              `현재 점수가 ${score1} : ${score2} 동점입니다.\n대진표 다음 라운드 진출팀(승부차기 승리)으로 [${State.team1Name}] 팀을 확정할까요?\n(취소를 누르면 [${State.team2Name}] 팀이 진출합니다.)`
+            );
+            tieWinnerId = pickA ? info.teamAId : info.teamBId;
           }
-        } else {
-          if (confirm('경기 종료 상태를 해제하고 다시 경기 진행 모드로 전환하시겠습니까?')) {
-            State.isMatchEnded = false;
-            saveState(true, true);
-            this.render();
+          const res = TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
+          if (res && res.updated) {
+            bracketMsg = `\n\n🏆 대진표 자동 반영 완료: [${res.winnerName}] 다음 라운드 진출!`;
           }
         }
+
+        State.isMatchEnded = true;
+        TimerModule.pause(false);
+        SubMode.cancel();
+        MatchArchive.saveMatch(State.activeMatchId, buildStateData());
+        saveState(true, true);
+        this.render();
+        renderMatchSelector();
+        alert(`🔒 경기가 최종 종료 확정되었습니다. (수정 잠금 완료)${bracketMsg}`);
       });
     },
 
     addNewPlayer() {
+      if (isCurrentMatchLocked()) {
+        alert('🔒 종료 확정된 경기에는 선수를 추가할 수 없습니다.');
+        return;
+      }
       const name = document.getElementById('newPlayerName').value.trim();
       const studentNum = document.getElementById('newPlayerStudentNum').value.trim() || '-';
       const num = parseInt(document.getElementById('newPlayerNumber').value, 10);
@@ -1384,15 +1426,42 @@
     render() {
       const badge = document.getElementById('gameStatusBadge');
       const endBtn = document.getElementById('endMatchBtn');
-      if (State.isMatchEnded) {
-        badge.textContent = `🏁 ${State.matchLabel} 종료됨`;
+      const locked = isCurrentMatchLocked();
+      if (locked) {
+        State.isMatchEnded = true;
+        badge.textContent = `🔒 ${State.matchLabel} · 경기 종료 확정 (수정 불가)`;
         badge.classList.add('ended');
-        endBtn.textContent = '재경기 / 진행 모드로 복귀';
+        endBtn.textContent = '🔒 경기 종료 확정됨 (수정 불가)';
+        endBtn.disabled = true;
+        endBtn.style.opacity = '0.65';
+        endBtn.style.cursor = 'not-allowed';
       } else {
         badge.textContent = `⚽ ${State.matchLabel} · ${getPeriodLabelKo(State.timer.period)}`;
         badge.classList.remove('ended');
         endBtn.textContent = '🏁 경기 종료 확정';
+        endBtn.disabled = false;
+        endBtn.style.opacity = '';
+        endBtn.style.cursor = '';
       }
+
+      // 경기 종료 확정 시 타이머·선수추가·초기화 버튼 잠금
+      ['timerStartBtn', 'timerPauseBtn', 'timerResetBtn', 'addPlayerBtn', 'resetAllBtn'].forEach(id => {
+        const el = document.getElementById(id);
+        if (!el) return;
+        if (locked) {
+          el.disabled = true;
+          el.style.opacity = '0.5';
+          el.style.cursor = 'not-allowed';
+        } else if (id !== 'timerStartBtn' && id !== 'timerPauseBtn') {
+          el.disabled = false;
+          el.style.opacity = '';
+          el.style.cursor = '';
+        }
+      });
+      document.querySelectorAll('.period-tab-btn').forEach(btn => {
+        btn.disabled = locked;
+        btn.style.opacity = locked ? '0.5' : '';
+      });
 
       document.getElementById('team1NameInput').value = State.team1Name;
       document.getElementById('team2NameInput').value = State.team2Name;
@@ -1439,6 +1508,15 @@
 
       document.getElementById('team1PlayersList').innerHTML = this.renderTeamColumnHtml(team1Players, '1');
       document.getElementById('team2PlayersList').innerHTML = this.renderTeamColumnHtml(team2Players, '2');
+
+      // 종료 확정된 경기는 모든 선수 기록 버튼 비활성화
+      if (locked) {
+        document.querySelectorAll('#team1PlayersList button, #team2PlayersList button').forEach(btn => {
+          btn.disabled = true;
+          btn.style.opacity = '0.55';
+          btn.style.cursor = 'not-allowed';
+        });
+      }
     }
   };
 

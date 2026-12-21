@@ -1042,6 +1042,9 @@
               );
             }
             TournamentStore.state.femaleTeams = [];
+            try {
+              localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentStore.state));
+            } catch (_) {}
             this.renderAll();
           }
         });
