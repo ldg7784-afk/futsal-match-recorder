@@ -185,7 +185,7 @@ async function broadcastRealtime(type, data, clientId, rev) {
     });
 
     // ntfy message limit safety (~4KB): fall back to fetch signal if payload is huge
-    if (Buffer.byteLength(envelope, 'utf8') > 3600) {
+    if (Buffer.byteLength(envelope, 'utf8') > 3950) {
       envelope = JSON.stringify({
         event: 'futsal_update',
         type,
@@ -307,6 +307,31 @@ module.exports = async function handler(req, res) {
         delete payload._anchorTeam1Ms;
         delete payload._anchorTeam2Ms;
         delete payload._anchorServerTime;
+      }
+    }
+
+    // For tournament updates: never allow a stale tab to overwrite an already-confirmed match back to unconfirmed
+    if (type === 'tournament' && Array.isArray(payload.matches)) {
+      const existing = await readBlobByKey('tournament', token);
+      if (existing && existing.seed === payload.seed && Array.isArray(existing.matches)) {
+        const existingMap = new Map(existing.matches.map(m => [m.matchId, m]));
+        payload.matches = payload.matches.map(m => {
+          const prev = existingMap.get(m.matchId);
+          if (prev && prev.status === '확정' && m.status !== '확정') {
+            return prev;
+          }
+          return m;
+        });
+        // Re-apply next-round advancements for any confirmed matches
+        payload.matches.forEach(m => {
+          if (m.status === '확정' && m.winnerTeamId && m.nextMatchId && m.nextSlot) {
+            const nextM = payload.matches.find(x => x.matchId === m.nextMatchId);
+            if (nextM) {
+              if (m.nextSlot === 'A') nextM.teamAId = m.winnerTeamId;
+              else nextM.teamBId = m.winnerTeamId;
+            }
+          }
+        });
       }
     }
 

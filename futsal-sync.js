@@ -390,15 +390,17 @@
     startPolling() {
       if (this.pollTimerId) clearInterval(this.pollTimerId);
       let tickCount = 0;
+      // 전광판(scoreboard)은 골/점수 즉시 반영을 위해 SSE와 병행해 1초마다 초고속 동기화
+      const intervalMs = this.role === 'scoreboard' ? 1000 : 1500;
       this.pollTimerId = setInterval(() => {
         if (document.hidden) return;
         tickCount++;
-        // If SSE is disconnected (e.g. school firewall blocks ntfy), poll every 1.5s;
-        // if SSE is live, do a safety reconciliation poll every 6s (every 4th tick)
-        if (!this.sseConnected || tickCount % 4 === 0) {
+        if (this.role === 'scoreboard') {
+          this.pullAll(false);
+        } else if (!this.sseConnected || tickCount % 4 === 0) {
           this.pullAll(false);
         }
-      }, 1500);
+      }, intervalMs);
     }
   };
 

@@ -206,8 +206,8 @@
       };
     },
 
-    // 경기 종료 확정 시 대진표 결과에도 자동 반영 및 다음 라운드 진출
-    confirmInBracket(matchId, scoreA, scoreB, tieWinnerTeamId = null) {
+    // 경기 종료 확정 시 대진표 결과에도 자동 반영 및 다음 라운드 진출 (클라우드 저장 완료까지 await)
+    async confirmInBracket(matchId, scoreA, scoreB, tieWinnerTeamId = null) {
       this.load();
       if (!this.data || !Array.isArray(this.data.matches)) return { updated: false };
       const match = this.data.matches.find(m => m.matchId === matchId);
@@ -266,19 +266,19 @@
       try {
         localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(this.data));
         SyncBus.post('MATCH_CONFIRMED_EVENT', this.data);
-        if (window.FutsalCloudSync) {
-          window.FutsalCloudSync.push('tournament', this.data, { immediate: true });
+        if (window.FutsalCloudSync && typeof window.FutsalCloudSync.pushNow === 'function') {
+          await window.FutsalCloudSync.pushNow('tournament', this.data);
+        } else {
+          await fetch('/api/futsal-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'tournament',
+              clientId: 'match_confirm',
+              data: this.data
+            })
+          });
         }
-        // 클라우드 서버(/api/futsal-sync)에도 즉시 확실하게 저장하여 다른 기기 대진표에도 자동 반영
-        fetch('/api/futsal-sync', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            type: 'tournament',
-            clientId: (window.FutsalCloudSync && window.FutsalCloudSync.clientId) || 'match_confirm',
-            data: this.data
-          })
-        }).catch(() => {});
       } catch (_) { }
 
       const winnerTeam = this.getTeamById(winnerTeamId);
@@ -1173,19 +1173,18 @@
           return;
         }
 
-        // 대진표 데이터가 로컬에 아직 없으면 클라우드에서 먼저 불러온 뒤 확정 반영
-        TournamentBridge.load();
-        if (!TournamentBridge.data || !Array.isArray(TournamentBridge.data.matches)) {
-          try {
-            const syncRes = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
-            if (syncRes.ok) {
-              const syncJson = await syncRes.json();
-              if (syncJson && syncJson.tournament) {
-                TournamentBridge.data = syncJson.tournament;
-                localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(syncJson.tournament));
-              }
+        // 클라우드 최신 대진표를 먼저 동기화한 뒤 확정 반영 (이전 확정 결과가 덮어쓰이지 않도록 보호)
+        try {
+          const syncRes = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
+          if (syncRes.ok) {
+            const syncJson = await syncRes.json();
+            if (syncJson && syncJson.tournament && Array.isArray(syncJson.tournament.matches)) {
+              TournamentBridge.data = syncJson.tournament;
+              localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(syncJson.tournament));
             }
-          } catch (_) {}
+          }
+        } catch (_) {
+          TournamentBridge.load();
         }
 
         let bracketMsg = '';
@@ -1198,7 +1197,7 @@
             );
             tieWinnerId = pickA ? info.teamAId : info.teamBId;
           }
-          const res = TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
+          const res = await TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
           if (res && res.updated) {
             bracketMsg = `\n\n🏆 대진표 자동 반영 완료: [${res.winnerName}] 다음 라운드 진출!`;
           }
