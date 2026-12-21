@@ -701,7 +701,7 @@
   // 모듈 (5) 경기 확정/상태 전이 모듈 (MatchTransitionModule)
   // ==========================================================================
   const MatchTransitionModule = {
-    confirmMatchResult(tournamentState, { matchId, scoreA, scoreB, tieBreakerWinnerId = null }) {
+    confirmMatchResult(tournamentState, { matchId, scoreA, scoreB, tieBreakerWinnerId = null, allowOverwrite = false }) {
       const startTime = performance.now();
 
       if (!tournamentState || !Array.isArray(tournamentState.matches)) {
@@ -713,7 +713,7 @@
         throw new Error(`경기(${matchId})를 찾을 수 없습니다.`);
       }
 
-      if (match.status === '확정') {
+      if (match.status === '확정' && !allowOverwrite) {
         throw new Error(`이미 종료 확정된 경기입니다(${match.matchLabel}). 중복 확정은 허용되지 않습니다.`);
       }
 
@@ -1045,6 +1045,11 @@
             try {
               localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentStore.state));
             } catch (_) {}
+            // 사용자가 점수 입력칸에 수기로 숫자를 입력하는 중에는 DOM을 덮어쓰지 않음
+            const activeEl = document.activeElement;
+            if (activeEl && activeEl.classList && activeEl.classList.contains('card-score-input')) {
+              return;
+            }
             this.renderAll();
           }
         });
@@ -1221,13 +1226,26 @@
         }
       });
 
+      this._draftScores = this._draftScores || {};
       const bracketRoot = document.getElementById('tournamentBracketContainer');
       if (bracketRoot) {
+        bracketRoot.addEventListener('input', (e) => {
+          const inp = e.target.closest('.card-score-input');
+          if (inp && inp.id) {
+            this._draftScores[inp.id] = inp.value;
+          }
+        });
         bracketRoot.addEventListener('click', (e) => {
           const confirmBtn = e.target.closest('[data-confirm-match-id]');
           if (confirmBtn) {
             const matchId = confirmBtn.getAttribute('data-confirm-match-id');
             this.handleConfirmMatchFromCard(matchId);
+            return;
+          }
+          const unlockBtn = e.target.closest('[data-unlock-match-id]');
+          if (unlockBtn) {
+            const matchId = unlockBtn.getAttribute('data-unlock-match-id');
+            this.handleUnlockMatchFromCard(matchId);
           }
         });
       }
@@ -1398,20 +1416,79 @@
       };
     },
 
-    handleConfirmMatchFromCard(matchId) {
+    async handleConfirmMatchFromCard(matchId) {
       const m = (TournamentStore.state.matches || []).find(item => item.matchId === matchId);
       if (!m) return;
 
       const scoreAInput = document.getElementById(`scoreA_input_${matchId}`);
       const scoreBInput = document.getElementById(`scoreB_input_${matchId}`);
-      const scoreA = scoreAInput ? parseInt(scoreAInput.value, 10) : m.scoreA;
-      const scoreB = scoreBInput ? parseInt(scoreBInput.value, 10) : m.scoreB;
+      const scoreA = scoreAInput ? (parseInt(scoreAInput.value, 10) || 0) : (m.scoreA || 0);
+      const scoreB = scoreBInput ? (parseInt(scoreBInput.value, 10) || 0) : (m.scoreB || 0);
 
-      this.executeMatchConfirm(matchId, scoreA, scoreB);
+      await this.executeMatchConfirm(matchId, scoreA, scoreB);
     },
 
-    executeMatchConfirm(matchId, scoreA, scoreB, tieBreakerWinnerId = null) {
+    async handleUnlockMatchFromCard(matchId) {
       try {
+        RoleAuthModule.assertTeacherPermission('경기 종료 확정 해제');
+        const m = (TournamentStore.state.matches || []).find(item => item.matchId === matchId);
+        if (!m || m.status !== '확정') return;
+
+        if (!confirm(`[${m.matchLabel}] 경기 종료 확정을 해제하고 점수를 수정하시겠습니까?\n수정 후 다시 [🏁 경기 종료 확정]을 누르면 대진표에 새 결과가 반영됩니다.`)) {
+          return;
+        }
+
+        // 최신 클라우드 상태 동기화 후 해당 경기만 확정 해제
+        try {
+          const res = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
+          if (res.ok) {
+            const json = await res.json();
+            if (json && json.tournament && Array.isArray(json.tournament.matches)) {
+              TournamentStore.state = { ...TournamentStore.state, ...json.tournament };
+            }
+          }
+        } catch (_) {}
+
+        const target = (TournamentStore.state.matches || []).find(item => item.matchId === matchId);
+        if (!target) return;
+        target.status = '진행';
+        target.unconfirmedAt = new Date().toISOString();
+        TournamentStore.state.updatedAt = Date.now();
+
+        const payloadToPush = { ...TournamentStore.state, _unconfirmMatchIds: [matchId] };
+        try {
+          localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentStore.state));
+          TournamentSyncBus.post('TOURNAMENT_UPDATE', TournamentStore.state);
+          if (window.FutsalCloudSync && typeof window.FutsalCloudSync.pushNow === 'function') {
+            await window.FutsalCloudSync.pushNow('tournament', payloadToPush);
+          } else {
+            await fetch('/api/futsal-sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'tournament', clientId: 'tournament_unlock', data: payloadToPush })
+            });
+          }
+        } catch (_) {}
+
+        this.renderAll();
+      } catch (err) {
+        alert(err.message);
+      }
+    },
+
+    async executeMatchConfirm(matchId, scoreA, scoreB, tieBreakerWinnerId = null) {
+      try {
+        // 최신 클라우드 대진표를 먼저 불러와 다른 경기 확정 기록이 덮어쓰이지 않도록 보호
+        try {
+          const syncRes = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
+          if (syncRes.ok) {
+            const syncJson = await syncRes.json();
+            if (syncJson && syncJson.tournament && Array.isArray(syncJson.tournament.matches)) {
+              TournamentStore.state = { ...TournamentStore.state, ...syncJson.tournament };
+            }
+          }
+        } catch (_) {}
+
         const targetMatch = (TournamentStore.state.matches || []).find(m => m.matchId === matchId);
         if (!targetMatch) return null;
 
@@ -1427,11 +1504,29 @@
 
         const { resultSummary } = MatchTransitionModule.confirmMatchResult(
           TournamentStore.state,
-          { matchId, scoreA, scoreB, tieBreakerWinnerId: chosenTieWinner }
+          { matchId, scoreA, scoreB, tieBreakerWinnerId: chosenTieWinner, allowOverwrite: true }
         );
 
+        if (this._draftScores) {
+          delete this._draftScores[`scoreA_input_${matchId}`];
+          delete this._draftScores[`scoreB_input_${matchId}`];
+        }
+
         TournamentStore.state.lastConfirmedSummary = resultSummary;
-        TournamentStore.save('MATCH_CONFIRMED_EVENT');
+        TournamentStore.state.updatedAt = Date.now();
+        try {
+          localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentStore.state));
+          TournamentSyncBus.post('MATCH_CONFIRMED_EVENT', TournamentStore.state);
+          if (window.FutsalCloudSync && typeof window.FutsalCloudSync.pushNow === 'function') {
+            await window.FutsalCloudSync.pushNow('tournament', TournamentStore.state);
+          } else {
+            await fetch('/api/futsal-sync', {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+              body: JSON.stringify({ type: 'tournament', clientId: 'tournament_confirm', data: TournamentStore.state })
+            });
+          }
+        } catch (_) {}
 
         this.renderAll();
         this.showConfirmResultModal(resultSummary);
@@ -1800,6 +1895,7 @@
           ? `${nextMatch.roundName} [${nextMatch.matchLabel}] 진출`
           : `🏆 ${m.division} 최종 우승!`;
 
+        const isTeacher = RoleAuthModule.currentRole === 'teacher';
         advancementFooterHtml = `
           <div class="match-confirmed-result-box">
             <div class="confirmed-wl-row">
@@ -1807,18 +1903,25 @@
               <span class="lose-tag">패: ${loserName}</span>
               <span class="score-tag">점수 ${m.scoreA} : ${m.scoreB}</span>
             </div>
-            <div class="confirmed-next-row">
-              🚀 <strong>진출자:</strong> ${winnerName} → <span>${nextDesc}</span>
+            <div class="confirmed-next-row" style="display:flex; justify-content:space-between; align-items:center; gap:0.4rem; flex-wrap:wrap;">
+              <span>🚀 <strong>진출자:</strong> ${winnerName} → <span>${nextDesc}</span></span>
+              ${isTeacher ? `<button type="button" class="btn-chip" data-unlock-match-id="${m.matchId}" style="font-size:11px; padding:2px 8px; color:#b45309; border-color:#fcd34d; background:#fffbeb; font-weight:700; cursor:pointer;" title="경기 종료 확정을 해제하고 점수를 수정합니다">🔓 확정 해제</button>` : ''}
             </div>
           </div>
         `;
       } else if (isReady) {
+        const draftA = this._draftScores && this._draftScores[`scoreA_input_${m.matchId}`] !== undefined
+          ? this._draftScores[`scoreA_input_${m.matchId}`]
+          : (m.scoreA || 0);
+        const draftB = this._draftScores && this._draftScores[`scoreB_input_${m.matchId}`] !== undefined
+          ? this._draftScores[`scoreB_input_${m.matchId}`]
+          : (m.scoreB || 0);
         advancementFooterHtml = `
           <div class="match-confirm-action-bar" style="flex-wrap: wrap; gap: 0.4rem;">
             <div class="inline-score-inputs">
-              <input type="number" id="scoreA_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${m.scoreA || 0}" aria-label="${teamAName} 점수">
+              <input type="number" id="scoreA_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${draftA}" aria-label="${teamAName} 점수">
               <span>:</span>
-              <input type="number" id="scoreB_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${m.scoreB || 0}" aria-label="${teamBName} 점수">
+              <input type="number" id="scoreB_input_${m.matchId}" class="card-score-input" min="0" max="99" value="${draftB}" aria-label="${teamBName} 점수">
             </div>
             <div style="display:flex; gap:0.35rem; align-items:center;">
               <a href="match.html?matchId=${m.matchId}" target="_blank" class="btn-chip" style="text-decoration:none; font-weight:700; color:#1d4ed8; border-color:#bfdbfe; background:#eff6ff;" title="경기 기록 운영원 앱에서 이 경기 바로 운영">

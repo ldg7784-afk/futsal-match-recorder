@@ -310,15 +310,31 @@ module.exports = async function handler(req, res) {
       }
     }
 
-    // For tournament updates: never allow a stale tab to overwrite an already-confirmed match back to unconfirmed
+    // For tournament updates: protect against stale tabs unconfirming matches,
+    // while allowing explicit unlocks (_unconfirmMatchIds) and re-confirmed score edits
     if (type === 'tournament' && Array.isArray(payload.matches)) {
+      const unconfirmIds = new Set(Array.isArray(payload._unconfirmMatchIds) ? payload._unconfirmMatchIds : []);
+      delete payload._unconfirmMatchIds;
+
       const existing = await readBlobByKey('tournament', token);
       if (existing && existing.seed === payload.seed && Array.isArray(existing.matches)) {
         const existingMap = new Map(existing.matches.map(m => [m.matchId, m]));
         payload.matches = payload.matches.map(m => {
           const prev = existingMap.get(m.matchId);
           if (prev && prev.status === '확정' && m.status !== '확정') {
+            // Only allow unconfirming when explicitly requested by unlock action
+            if (unconfirmIds.has(m.matchId)) {
+              return m;
+            }
             return prev;
+          }
+          if (prev && prev.status === '확정' && m.status === '확정') {
+            // Keep whichever confirmation is newer (prevents stale tab overwriting a fresh edit)
+            const prevTime = prev.confirmedAt ? Date.parse(prev.confirmedAt) : 0;
+            const nextTime = m.confirmedAt ? Date.parse(m.confirmedAt) : Date.now();
+            if (prevTime > nextTime) {
+              return prev;
+            }
           }
           return m;
         });

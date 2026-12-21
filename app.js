@@ -206,13 +206,12 @@
       };
     },
 
-    // 경기 종료 확정 시 대진표 결과에도 자동 반영 및 다음 라운드 진출 (클라우드 저장 완료까지 await)
+    // 경기 종료 확정 시 대진표 결과에도 자동 반영 및 다음 라운드 진출 (수정 후 재확정도 정확히 덮어쓰기 반영)
     async confirmInBracket(matchId, scoreA, scoreB, tieWinnerTeamId = null) {
       this.load();
       if (!this.data || !Array.isArray(this.data.matches)) return { updated: false };
       const match = this.data.matches.find(m => m.matchId === matchId);
       if (!match || !match.teamAId || !match.teamBId) return { updated: false };
-      if (match.status === '확정') return { updated: false, alreadyConfirmed: true };
 
       let winnerTeamId = null;
       let loserTeamId = null;
@@ -240,11 +239,12 @@
       match.status = '확정';
       match.confirmedAt = new Date().toISOString();
 
+      let nextRoundMatch = null;
       if (match.nextMatchId && match.nextSlot) {
-        const nextM = this.data.matches.find(m => m.matchId === match.nextMatchId);
-        if (nextM) {
-          if (match.nextSlot === 'A') nextM.teamAId = winnerTeamId;
-          else nextM.teamBId = winnerTeamId;
+        nextRoundMatch = this.data.matches.find(m => m.matchId === match.nextMatchId);
+        if (nextRoundMatch) {
+          if (match.nextSlot === 'A') nextRoundMatch.teamAId = winnerTeamId;
+          else nextRoundMatch.teamBId = winnerTeamId;
         }
       }
 
@@ -261,6 +261,29 @@
       }
       this.data.tournament.currentMatchId = nextActive ? nextActive.matchId : null;
       this.data.tournament.status = nextActive ? '진행' : '종료';
+
+      const teamAObj = this.getTeamById(match.teamAId);
+      const teamBObj = this.getTeamById(match.teamBId);
+      const winnerTeam = this.getTeamById(winnerTeamId);
+      const loserTeam = this.getTeamById(loserTeamId);
+      const winnerName = winnerTeam ? winnerTeam.teamName : '승리 팀';
+      this.data.lastConfirmedSummary = {
+        matchId: match.matchId,
+        division: match.division || '남자부',
+        matchLabel: match.matchLabel,
+        roundName: match.roundName,
+        teamAName: teamAObj ? teamAObj.teamName : 'A팀',
+        teamBName: teamBObj ? teamBObj.teamName : 'B팀',
+        scoreA,
+        scoreB,
+        winnerTeamId,
+        winnerTeamName: winnerName,
+        loserTeamName: loserTeam ? loserTeam.teamName : '패배 팀',
+        winMethod,
+        advancementText: nextRoundMatch
+          ? `${winnerName} → ${nextRoundMatch.roundName} [${nextRoundMatch.matchLabel}] 진출!`
+          : `🏆 남자부 최종 우승: ${winnerName}!`
+      };
       this.data.updatedAt = Date.now();
 
       try {
@@ -281,8 +304,52 @@
         }
       } catch (_) { }
 
-      const winnerTeam = this.getTeamById(winnerTeamId);
-      return { updated: true, winnerName: winnerTeam ? winnerTeam.teamName : '승리 팀', data: this.data };
+      return { updated: true, winnerName, data: this.data };
+    },
+
+    // 확정된 경기를 운영원에서 다시 수정할 수 있도록 확정 해제 (클라우드 동기화 포함)
+    async unconfirmInBracket(matchId) {
+      try {
+        const syncRes = await fetch(`/api/futsal-sync?t=${Date.now()}`, { cache: 'no-store' });
+        if (syncRes.ok) {
+          const syncJson = await syncRes.json();
+          if (syncJson && syncJson.tournament && Array.isArray(syncJson.tournament.matches)) {
+            this.data = syncJson.tournament;
+            localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(syncJson.tournament));
+          }
+        }
+      } catch (_) {
+        this.load();
+      }
+
+      if (!this.data || !Array.isArray(this.data.matches)) return { unlocked: false };
+      const match = this.data.matches.find(m => m.matchId === matchId);
+      if (!match) return { unlocked: false };
+
+      match.status = '진행';
+      match.unconfirmedAt = new Date().toISOString();
+      this.data.updatedAt = Date.now();
+
+      const payloadToPush = { ...this.data, _unconfirmMatchIds: [matchId] };
+      try {
+        localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(this.data));
+        SyncBus.post('TOURNAMENT_UPDATE', this.data);
+        if (window.FutsalCloudSync && typeof window.FutsalCloudSync.pushNow === 'function') {
+          await window.FutsalCloudSync.pushNow('tournament', payloadToPush);
+        } else {
+          await fetch('/api/futsal-sync', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              type: 'tournament',
+              clientId: 'match_unlock',
+              data: payloadToPush
+            })
+          });
+        }
+      } catch (_) { }
+
+      return { unlocked: true, data: this.data };
     }
   };
 
@@ -1153,11 +1220,25 @@
       const endBtn = document.getElementById('endMatchBtn');
 
       endBtn.addEventListener('click', async () => {
+        // 1) 이미 확정된 경기 → 확정 해제(수정 모드 전환)
         if (isCurrentMatchLocked()) {
-          alert('🔒 이미 경기 종료가 확정된 경기입니다. 확정된 경기는 수정할 수 없습니다.\n상단에서 다음 경기를 선택해 운영해 주세요.');
+          if (!confirm(
+            `[${State.matchLabel}] 경기 종료 확정을 해제하고 결과를 수정하시겠습니까?\n\n` +
+            `• 점수와 선수 기록을 수정한 뒤 다시 [🏁 경기 종료 확정]을 누르면 대진표에 새 결과가 정확히 반영됩니다.`
+          )) {
+            return;
+          }
+          await TournamentBridge.unconfirmInBracket(State.activeMatchId);
+          State.isMatchEnded = false;
+          MatchArchive.saveMatch(State.activeMatchId, buildStateData());
+          saveState(true, true);
+          this.render();
+          renderMatchSelector();
+          SubMode.showToast(`🔓 [${State.matchLabel}] 확정 해제됨 — 수정 후 다시 확정해 주세요`);
           return;
         }
 
+        // 2) 진행 중 경기 → 최종 종료 확정 + 대진표 정확히 반영
         let score1 = 0, score2 = 0;
         State.players.forEach(p => {
           if (p.team === '1') score1 += (p.goals || 0);
@@ -1167,8 +1248,8 @@
         if (!confirm(
           `[${State.matchLabel}] (${State.team1Name} ${score1} : ${score2} ${State.team2Name})\n` +
           `경기를 최종 종료 확정하시겠습니까?\n\n` +
-          `• 확정 후에는 이 경기의 점수·파울·선수 기록을 수정할 수 없습니다.\n` +
-          `• 대진표에 결과와 다음 라운드 진출팀이 자동으로 반영됩니다.`
+          `• 확정 후에는 실수 방지를 위해 기록 버튼이 잠기며, 필요 시 [🔓 확정 해제]로 다시 수정할 수 있습니다.\n` +
+          `• 대진표에 최종 점수와 다음 라운드 진출팀이 정확히 반영됩니다.`
         )) {
           return;
         }
@@ -1189,7 +1270,7 @@
 
         let bracketMsg = '';
         const info = TournamentBridge.getMatchInfo(State.activeMatchId);
-        if (info.isAssigned && info.status !== '확정') {
+        if (info.isAssigned) {
           let tieWinnerId = null;
           if (score1 === score2) {
             const pickA = confirm(
@@ -1199,7 +1280,7 @@
           }
           const res = await TournamentBridge.confirmInBracket(State.activeMatchId, score1, score2, tieWinnerId);
           if (res && res.updated) {
-            bracketMsg = `\n\n🏆 대진표 자동 반영 완료: [${res.winnerName}] 다음 라운드 진출!`;
+            bracketMsg = `\n\n🏆 대진표 자동 반영 완료: ${State.team1Name} ${score1} : ${score2} ${State.team2Name} → [${res.winnerName}] 진출!`;
           }
         }
 
@@ -1210,7 +1291,7 @@
         saveState(true, true);
         this.render();
         renderMatchSelector();
-        alert(`🔒 경기가 최종 종료 확정되었습니다. (수정 잠금 완료)${bracketMsg}`);
+        alert(`🔒 경기가 최종 종료 확정되었습니다.${bracketMsg}`);
       });
     },
 
@@ -1428,12 +1509,15 @@
       const locked = isCurrentMatchLocked();
       if (locked) {
         State.isMatchEnded = true;
-        badge.textContent = `🔒 ${State.matchLabel} · 경기 종료 확정 (수정 불가)`;
+        badge.textContent = `🔒 ${State.matchLabel} · 경기 종료 확정됨`;
         badge.classList.add('ended');
-        endBtn.textContent = '🔒 경기 종료 확정됨 (수정 불가)';
-        endBtn.disabled = true;
-        endBtn.style.opacity = '0.65';
-        endBtn.style.cursor = 'not-allowed';
+        endBtn.textContent = '🔓 확정 해제 (결과 수정)';
+        endBtn.disabled = false;
+        endBtn.style.opacity = '';
+        endBtn.style.cursor = 'pointer';
+        endBtn.style.background = '#d97706';
+        endBtn.style.borderColor = '#b45309';
+        endBtn.title = '클릭하여 경기 종료 확정을 해제하고 결과를 수정할 수 있습니다';
       } else {
         badge.textContent = `⚽ ${State.matchLabel} · ${getPeriodLabelKo(State.timer.period)}`;
         badge.classList.remove('ended');
@@ -1441,18 +1525,23 @@
         endBtn.disabled = false;
         endBtn.style.opacity = '';
         endBtn.style.cursor = '';
+        endBtn.style.background = '';
+        endBtn.style.borderColor = '';
+        endBtn.title = '경기 종료 시 대진표 및 학생 전광판에 최종 결과 반영';
       }
 
-      // 경기 종료 확정 시 타이머·선수추가·초기화 버튼 잠금
-      ['timerStartBtn', 'timerPauseBtn', 'timerResetBtn', 'addPlayerBtn', 'resetAllBtn'].forEach(id => {
+      // 경기 종료 확정 시 타이머·선수추가·초기화 버튼 잠금 (확정 해제 시 즉시 재활성화)
+      ['startTimerBtn', 'pauseTimerBtn', 'resetTimerBtn', 'add30SecBtn', 'add1MinBtn', 'addPlayer1Btn', 'addPlayer2Btn', 'newMatchSessionBtn'].forEach(id => {
         const el = document.getElementById(id);
         if (!el) return;
         if (locked) {
           el.disabled = true;
           el.style.opacity = '0.5';
           el.style.cursor = 'not-allowed';
-        } else if (id !== 'timerStartBtn' && id !== 'timerPauseBtn') {
-          el.disabled = false;
+        } else {
+          if (id === 'startTimerBtn') el.disabled = Boolean(State.timer.isRunning);
+          else if (id === 'pauseTimerBtn') el.disabled = !State.timer.isRunning;
+          else el.disabled = false;
           el.style.opacity = '';
           el.style.cursor = '';
         }
@@ -1569,6 +1658,14 @@
         }
         OperatorManager.render();
         saveState(true, true);
+      }
+
+      // 대진표 확정/확정해제 상태가 원격에서 변경되었으면 운영원 잠금 상태도 즉시 동기화
+      const remoteEnded = info.status === '확정';
+      if (State.isMatchEnded !== remoteEnded) {
+        State.isMatchEnded = remoteEnded;
+        MatchArchive.saveMatch(State.activeMatchId, buildStateData());
+        OperatorManager.render();
       }
     }
 
