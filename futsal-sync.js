@@ -223,6 +223,21 @@
           this.onPossessionUpdate(data, force);
         }
       } else if (type === 'tournament') {
+        // 서버가 빈 기본값(isDefaultFallback)을 내려줬는데 로컬에 확정된 경기 결과가 있다면
+        // 절대 로컬을 0:0으로 덮어쓰지 않고, 오히려 로컬 확정 결과를 서버로 복구(재업로드)!
+        if (data.isDefaultFallback) {
+          try {
+            const localRaw = localStorage.getItem(TOURNAMENT_STORAGE_KEY);
+            if (localRaw) {
+              const localParsed = JSON.parse(localRaw);
+              const localHasConfirmed = Array.isArray(localParsed.matches) && localParsed.matches.some(m => m.status === '확정');
+              if (localHasConfirmed) {
+                this.push('tournament', localParsed, { immediate: true });
+                return;
+              }
+            }
+          } catch (_) {}
+        }
         try {
           localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(data));
         } catch (_) {}

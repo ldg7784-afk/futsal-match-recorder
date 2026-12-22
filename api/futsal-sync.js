@@ -147,7 +147,7 @@ async function writeBlobByKey(key, data, token) {
   const pathname = BLOB_PATHS[key];
   memoryFallback[key] = data;
 
-  if (!token) return;
+  if (!token) return { ok: false, mode: 'memory', status: 0 };
 
   try {
     const payloadStr = JSON.stringify(data);
@@ -159,18 +159,23 @@ async function writeBlobByKey(key, data, token) {
         'Content-Length': Buffer.byteLength(payloadStr, 'utf8'),
         'x-api-version': '7',
         'x-add-random-suffix': '0',
+        'x-allow-overwrite': '1',
         'x-cache-control-max-age': '0'
       }
-    }, payloadStr, 4000);
+    }, payloadStr, 4500);
 
     if (putRes.status === 200) {
       const putJson = JSON.parse(putRes.body);
       if (putJson && putJson.url) {
         cachedBlobUrls[key] = putJson.url;
       }
+      return { ok: true, mode: 'blob', status: 200 };
     }
+    console.warn(`Blob write non-200 (${key}): status=${putRes.status} body=${String(putRes.body || '').slice(0, 200)}`);
+    return { ok: false, mode: 'blob', status: putRes.status };
   } catch (err) {
     console.warn(`Blob write warning (${key}):`, err.message);
+    return { ok: false, mode: 'blob', status: -1 };
   }
 }
 
@@ -257,12 +262,22 @@ module.exports = async function handler(req, res) {
       readBlobByKey('tournament', token)
     ]);
 
-    const effectiveTournament = (rawTournament && rawTournament.isBracketLocked && rawTournament.seed === 'OFFICIAL-2026-CONFIRMED-V2' && Array.isArray(rawTournament.matches) && rawTournament.matches.length > 0)
+    const rawSeedVal = rawTournament && (typeof rawTournament.seed === 'string' ? rawTournament.seed : (rawTournament.seed && rawTournament.seed.seedValue));
+    const isValidStoredTournament = Boolean(
+      rawTournament &&
+      rawTournament.isBracketLocked &&
+      rawSeedVal === 'OFFICIAL-2026-CONFIRMED-V2' &&
+      Array.isArray(rawTournament.matches) &&
+      rawTournament.matches.length > 0
+    );
+
+    const effectiveTournament = isValidStoredTournament
       ? rawTournament
-      : buildDefaultLockedTournament();
+      : { ...buildDefaultLockedTournament(), isDefaultFallback: true };
 
     return res.status(200).json({
       success: true,
+      storageMode: token ? 'blob' : 'memory',
       serverNow: nowMs,
       match: projectLiveMatch(rawMatch, nowMs),
       possession: projectLivePossession(rawPoss, nowMs),
@@ -310,14 +325,86 @@ module.exports = async function handler(req, res) {
       }
     }
 
+    // Multi-tablet conflict-free merge for 'match':
+    // - Always keep newest jersey numbers (jerseyMap + per-player numberUpdatedAt)
+    // - When editing the same match without explicit reset, keep newer per-player stats
+    if (type === 'match') {
+      const forceReset = Boolean(payload._forceReset);
+      delete payload._forceReset;
+      const existing = await readBlobByKey('match', token);
+
+      // 1) Merge persistent jerseyMap across all tablets (newest timestamp always wins)
+      const mergedJerseyMap = { ...((existing && existing.jerseyMap) || {}) };
+      const incomingJerseyMap = (payload && payload.jerseyMap) || {};
+      Object.keys(incomingJerseyMap).forEach(k => {
+        const inc = incomingJerseyMap[k];
+        const prev = mergedJerseyMap[k];
+        if (!inc || typeof inc.number !== 'number') return;
+        if (!prev || (inc.updatedAt || 0) >= (prev.updatedAt || 0)) {
+          mergedJerseyMap[k] = { number: inc.number, updatedAt: inc.updatedAt || nowMs };
+        }
+      });
+      payload.jerseyMap = mergedJerseyMap;
+
+      // 2) Merge per-player jersey numbers & stats if same match and not a full reset
+      if (existing && !forceReset && existing.activeMatchId === payload.activeMatchId && Array.isArray(existing.players) && Array.isArray(payload.players)) {
+        const findExistingPlayer = (p) =>
+          existing.players.find(ep => ep.id === p.id) ||
+          existing.players.find(ep => ep.team === p.team && ep.name === p.name);
+
+        payload.players = payload.players.map(p => {
+          const ep = findExistingPlayer(p);
+          const merged = { ...p };
+          const teamName = p.team === '1' ? payload.team1Name : payload.team2Name;
+          const jKey = `${String(teamName || '').trim()}::${String(p.name || '').trim()}`;
+          const jRec = mergedJerseyMap[jKey];
+
+          // Preserve newest jersey number across tablets
+          if (ep && (ep.numberUpdatedAt || 0) > (merged.numberUpdatedAt || 0)) {
+            merged.number = ep.number;
+            merged.numberUpdatedAt = ep.numberUpdatedAt;
+          }
+          if (jRec && (jRec.updatedAt || 0) >= (merged.numberUpdatedAt || 0)) {
+            merged.number = jRec.number;
+            merged.numberUpdatedAt = jRec.updatedAt;
+          }
+
+          // Preserve newer per-player stat edits when two tablets edit different players concurrently
+          if (ep && (ep.statUpdatedAt || 0) > (merged.statUpdatedAt || 0)) {
+            merged.goals = ep.goals;
+            merged.assists = ep.assists;
+            merged.fouls = ep.fouls;
+            merged.redCards = ep.redCards;
+            merged.isBanned = ep.isBanned;
+            merged.statUpdatedAt = ep.statUpdatedAt;
+          }
+          return merged;
+        });
+      } else if (Array.isArray(payload.players)) {
+        // Even on match switch or fresh load, re-apply known jersey numbers from jerseyMap
+        payload.players = payload.players.map(p => {
+          const teamName = p.team === '1' ? payload.team1Name : payload.team2Name;
+          const jKey = `${String(teamName || '').trim()}::${String(p.name || '').trim()}`;
+          const jRec = mergedJerseyMap[jKey];
+          if (jRec && (jRec.updatedAt || 0) >= (p.numberUpdatedAt || 0)) {
+            return { ...p, number: jRec.number, numberUpdatedAt: jRec.updatedAt };
+          }
+          return p;
+        });
+      }
+    }
+
     // For tournament updates: protect against stale tabs unconfirming matches,
     // while allowing explicit unlocks (_unconfirmMatchIds) and re-confirmed score edits
     if (type === 'tournament' && Array.isArray(payload.matches)) {
+      delete payload.isDefaultFallback;
       const unconfirmIds = new Set(Array.isArray(payload._unconfirmMatchIds) ? payload._unconfirmMatchIds : []);
       delete payload._unconfirmMatchIds;
 
       const existing = await readBlobByKey('tournament', token);
-      if (existing && existing.seed === payload.seed && Array.isArray(existing.matches)) {
+      const existingSeed = existing && (typeof existing.seed === 'string' ? existing.seed : (existing.seed && existing.seed.seedValue));
+      const payloadSeed = typeof payload.seed === 'string' ? payload.seed : (payload.seed && payload.seed.seedValue);
+      if (existing && existingSeed === payloadSeed && Array.isArray(existing.matches)) {
         const existingMap = new Map(existing.matches.map(m => [m.matchId, m]));
         payload.matches = payload.matches.map(m => {
           const prev = existingMap.get(m.matchId);
@@ -352,7 +439,7 @@ module.exports = async function handler(req, res) {
     }
 
     // Write durably to Vercel Blob & broadcast real-time SSE simultaneously
-    await Promise.all([
+    const [blobResult] = await Promise.all([
       writeBlobByKey(type, payload, token),
       broadcastRealtime(type, payload, body.clientId, nowMs)
     ]);
@@ -361,7 +448,9 @@ module.exports = async function handler(req, res) {
       success: true,
       type,
       rev: nowMs,
-      serverNow: nowMs
+      serverNow: nowMs,
+      storage: blobResult,
+      data: payload
     });
   }
 

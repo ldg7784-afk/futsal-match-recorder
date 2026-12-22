@@ -15,6 +15,56 @@
   const POSSESSION_STORAGE_KEY = 'futsal_possession_data';
   const TOURNAMENT_STORAGE_KEY = 'futsal_tournament_v3_sheet_sync';
   const MATCH_ARCHIVE_KEY = 'futsal_match_archive_v1';
+  const JERSEY_REGISTRY_KEY = 'futsal_jersey_registry_v1';
+
+  // 선수별 등번호 영구 고정 레지스트리 (팀명::선수명 -> { number, updatedAt })
+  // 시트 자동 갱신 / 경기 전환 / 태블릿 3대 동시 접속 시에도 한 번 부여한 등번호가 절대 1~5로 초기화되지 않도록 고정
+  const JerseyRegistry = {
+    load() {
+      try {
+        const raw = localStorage.getItem(JERSEY_REGISTRY_KEY);
+        return raw ? JSON.parse(raw) : {};
+      } catch (_) {
+        return {};
+      }
+    },
+    save(map) {
+      try {
+        localStorage.setItem(JERSEY_REGISTRY_KEY, JSON.stringify(map || {}));
+      } catch (_) { }
+    },
+    makeKey(teamName, playerName) {
+      return `${String(teamName || '').trim()}::${String(playerName || '').trim()}`;
+    },
+    set(teamName, playerName, num) {
+      if (!playerName) return;
+      const map = this.load();
+      map[this.makeKey(teamName, playerName)] = { number: num, updatedAt: Date.now() };
+      this.save(map);
+      return map;
+    },
+    get(teamName, playerName) {
+      const map = this.load();
+      const rec = map[this.makeKey(teamName, playerName)];
+      return rec && typeof rec.number === 'number' ? rec : null;
+    },
+    mergeFromCloud(remoteMap) {
+      if (!remoteMap || typeof remoteMap !== 'object') return this.load();
+      const local = this.load();
+      let changed = false;
+      Object.keys(remoteMap).forEach(k => {
+        const r = remoteMap[k];
+        const l = local[k];
+        if (!r || typeof r.number !== 'number') return;
+        if (!l || (r.updatedAt || 0) >= (l.updatedAt || 0)) {
+          local[k] = { number: r.number, updatedAt: r.updatedAt || Date.now() };
+          changed = true;
+        }
+      });
+      if (changed) this.save(local);
+      return local;
+    }
+  };
 
   // 남자부 토너먼트 7경기 정의 (8강 4경기 · 4강 2경기 · 결승 1경기)
   const TOURNAMENT_MATCH_SLOTS = [
@@ -78,19 +128,25 @@
         ? teamObj.rosterPlayers
         : (teamObj && Array.isArray(teamObj.players) ? teamObj.players : []);
       if (roster.length > 0) {
-        return roster.slice(0, 8).map((rp, idx) => ({
-          id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
-          name: rp.name || `선수 ${idx + 1}`,
-          studentNum: rp.studentNum || '-',
-          number: rp.number || rp.slotNumber || (idx + 1),
-          team: side,
-          goals: 0,
-          assists: 0,
-          fouls: 0,
-          redCards: 0,
-          isBanned: false,
-          isBench: idx >= 5 // 상위 5명 출전 중, 나머지 후보 선수
-        }));
+        const tName = teamObj ? teamObj.teamName : '';
+        return roster.slice(0, 8).map((rp, idx) => {
+          const pName = rp.name || `선수 ${idx + 1}`;
+          const savedJersey = JerseyRegistry.get(tName, pName);
+          return {
+            id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
+            name: pName,
+            studentNum: rp.studentNum || '-',
+            number: savedJersey ? savedJersey.number : (rp.number || rp.slotNumber || (idx + 1)),
+            numberUpdatedAt: savedJersey ? savedJersey.updatedAt : 0,
+            team: side,
+            goals: 0,
+            assists: 0,
+            fouls: 0,
+            redCards: 0,
+            isBanned: false,
+            isBench: idx >= 5 // 상위 5명 출전 중, 나머지 후보 선수
+          };
+        });
       }
       return Array.from({ length: 5 }, (_, idx) => ({
         id: `t${side}_p${idx + 1}_${Date.now()}_${idx}`,
@@ -433,12 +489,21 @@
         if (!Array.isArray(this.players) || this.players.length === 0) {
           this.players = createDefaultPlayers(this.team1Name, this.team2Name);
         }
+        if (existing.jerseyMap) {
+          JerseyRegistry.mergeFromCloud(existing.jerseyMap);
+        }
         this.players.forEach(p => {
           if (p.team === 'A') p.team = '1';
           if (p.team === 'B') p.team = '2';
           if (typeof p.redCards !== 'number') p.redCards = 0;
           if (typeof p.isBanned !== 'boolean') p.isBanned = false;
           if (!p.studentNum) p.studentNum = '-';
+          const tName = p.team === '1' ? this.team1Name : this.team2Name;
+          const savedJersey = JerseyRegistry.get(tName, p.name);
+          if (savedJersey && savedJersey.updatedAt >= (p.numberUpdatedAt || 0)) {
+            p.number = savedJersey.number;
+            p.numberUpdatedAt = savedJersey.updatedAt;
+          }
         });
         normalizeTeamBenchFlags(this.players);
         if (typeof this.team1Shots !== 'number') this.team1Shots = 0;
@@ -448,7 +513,7 @@
     }
   };
 
-  function buildStateData() {
+  function buildStateData(extra = {}) {
     return {
       sessionId: State.sessionId,
       activeMatchId: State.activeMatchId,
@@ -464,7 +529,9 @@
       isMatchEnded: State.isMatchEnded,
       timer: State.timer,
       players: State.players,
-      updatedAt: Date.now()
+      jerseyMap: JerseyRegistry.load(),
+      updatedAt: Date.now(),
+      ...extra
     };
   }
 
@@ -501,7 +568,7 @@
   }
 
   // 특정 남자부 토너먼트 경기(M_M1 ~ M_M7)로 즉시 전환
-  function selectTournamentMatch(matchId, forceFresh = false) {
+  function selectTournamentMatch(matchId, forceFresh = false, syncCloud = true) {
     SubMode.cancel();
     // 1. 기존 진행 경기 타이머 일시정지 & 아카이브 보존
     if (State.timer && State.timer.isRunning) {
@@ -573,7 +640,7 @@
     TimerModule.syncFromRemote();
     OperatorManager.render();
     renderMatchSelector();
-    saveState(true, true);
+    saveState(syncCloud, syncCloud);
   }
 
   // 대진표 기반 남자부 8강~결승 경기 선택 바 렌더러
@@ -718,7 +785,7 @@
           SyncBus.post('POSSESSION_UPDATE', resetPoss);
           if (window.FutsalCloudSync) {
             await Promise.all([
-              window.FutsalCloudSync.pushNow('match', buildStateData()),
+              window.FutsalCloudSync.pushNow('match', buildStateData({ _forceReset: true })),
               window.FutsalCloudSync.pushNow('possession', resetPoss)
             ]);
           }
@@ -968,11 +1035,14 @@
       }
       const player = State.players.find(p => p.id === this.targetPlayerId);
       if (!player) return;
+      const teamName = player.team === '1' ? State.team1Name : State.team2Name;
       player.number = parsed;
+      player.numberUpdatedAt = Date.now();
+      JerseyRegistry.set(teamName, player.name, parsed);
       this.close();
       saveState(true, true);
       OperatorManager.render();
-      SubMode.showToast(`👕 ${player.name} → ${parsed}번 설정 완료`);
+      SubMode.showToast(`👕 ${player.name} → ${parsed}번 영구 고정 완료`);
     },
 
     bindEvents() {
@@ -1146,6 +1216,7 @@
         } else if (action === 'toggleBan') {
           player.isBanned = !player.isBanned;
         }
+        player.statUpdatedAt = Date.now();
 
         saveState(true, true);
         this.render();
@@ -1624,12 +1695,13 @@
     if (requestedMatchId && TOURNAMENT_MATCH_SLOTS.some(s => s.matchId === requestedMatchId)) {
       selectTournamentMatch(requestedMatchId);
     } else if (!existing) {
-      // 최초 접속 시 현재 대진표 정보로 M_M1 초기화
-      selectTournamentMatch('M_M1');
+      // 최초 접속 시 로컬 화면만 M_M1으로 초기화 (클라우드 덮어쓰기 절대 금지 → 타 태블릿과 충돌 방지)
+      selectTournamentMatch('M_M1', false, false);
     }
 
     // 대진표가 확정 고정되면 현재 경기 팀명/로스터도 확정 대진으로 즉시 동기화
-    function syncActiveMatchWithLockedBracket() {
+    // 초기 로드 및 원격 동기화 시에는 클라우드로 재푸시하지 않음 (태블릿 3대 동시 접속 충돌 방지)
+    function syncActiveMatchWithLockedBracket(allowCloudPush = false) {
       TournamentBridge.load();
       renderMatchSelector();
       if (!TournamentBridge.isBracketLocked()) return;
@@ -1651,13 +1723,13 @@
         State.team2Id = info.teamBId;
         State.team1Name = info.teamAName;
         State.team2Name = info.teamBName;
-        // 대진 팀 자체가 바뀌었거나 아직 기록이 없으면 새 팀의 구글시트 선수 명단으로 즉시 교체
+        // 대진 팀 자체가 바뀌었거나 아직 기록이 없으면 새 팀의 구글시트 선수 명단으로 즉시 교체 (등번호 영구 유지)
         if (nameChanged || !hasAnyStats) {
           State.players = buildPlayersFromTournamentTeams(info.teamA, info.teamB);
           MatchArchive.saveMatch(State.activeMatchId, buildStateData());
         }
         OperatorManager.render();
-        saveState(true, true);
+        saveState(allowCloudPush, false);
       }
 
       // 대진표 확정/확정해제 상태가 원격에서 변경되었으면 운영원 잠금 상태도 즉시 동기화
@@ -1669,7 +1741,7 @@
       }
     }
 
-    syncActiveMatchWithLockedBracket();
+    syncActiveMatchWithLockedBracket(false);
 
     // =========================================================================
     // 구글시트 선수 명단 실시간 자동 연동 (대진표는 고정 유지 · 학생 이름만 시트 수정 즉시 반영)
@@ -1764,7 +1836,7 @@
               TournamentBridge.data.maleTeams = TournamentBridge.data.teams;
               try {
                 localStorage.setItem(TOURNAMENT_STORAGE_KEY, JSON.stringify(TournamentBridge.data));
-              } catch (_) {}
+              } catch (_) { }
             }
           }
 
@@ -1792,11 +1864,13 @@
                   studentNum: rp.studentNum || '-'
                 };
               }
+              const savedJersey = JerseyRegistry.get(teamName, rp.name);
               return {
                 id: `t${teamSide}_p${idx + 1}_${Date.now()}_${idx}`,
                 name: rp.name,
                 studentNum: rp.studentNum || '-',
-                number: rp.number || rp.slotNumber || (idx + 1),
+                number: savedJersey ? savedJersey.number : (rp.number || rp.slotNumber || (idx + 1)),
+                numberUpdatedAt: savedJersey ? savedJersey.updatedAt : 0,
                 team: teamSide,
                 goals: 0,
                 assists: 0,
@@ -1820,7 +1894,8 @@
             normalizeTeamBenchFlags(State.players);
             MatchArchive.saveMatch(State.activeMatchId, buildStateData());
             OperatorManager.render();
-            saveState(true, true);
+            // 시트 자동 갱신은 로컬에만 반영하고 클라우드로 밀어올려 타 태블릿과 충돌시키지 않음
+            saveState(false, false);
           }
         } catch (_) {
           // 일시적 네트워크 오류 무시 후 다음 15초 주기에 자동 재시도
