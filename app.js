@@ -166,19 +166,34 @@
     return [...buildForSide(teamA, '1'), ...buildForSide(teamB, '2')];
   }
 
-  // 출전(5명) / 후보(나머지) 플래그 보정 헬퍼
+  // 출전(정확히 5명 고정) / 후보(나머지) 플래그 보정 헬퍼
   function normalizeTeamBenchFlags(players) {
     ['1', '2'].forEach(team => {
       const teamList = players.filter(p => p.team === team);
+      if (teamList.length === 0) return;
+      const targetStarters = Math.min(5, teamList.length);
       const hasExplicitBench = teamList.some(p => typeof p.isBench === 'boolean');
       if (!hasExplicitBench) {
         teamList.forEach((p, idx) => {
-          p.isBench = idx >= 5;
+          p.isBench = idx >= targetStarters;
         });
-      } else {
-        teamList.forEach(p => {
-          p.isBench = Boolean(p.isBench);
-        });
+        return;
+      }
+      teamList.forEach(p => {
+        p.isBench = Boolean(p.isBench);
+      });
+      // 출전 인원이 4명 또는 6명 등으로 틀어지지 않도록 항상 정확히 5명(전체 인원이 5명 미만이면 전원) 고정
+      let starters = teamList.filter(p => !p.isBench);
+      if (starters.length < targetStarters) {
+        const bench = teamList.filter(p => p.isBench);
+        for (let i = 0; i < bench.length && starters.length < targetStarters; i++) {
+          bench[i].isBench = false;
+          starters.push(bench[i]);
+        }
+      } else if (starters.length > targetStarters) {
+        for (let i = starters.length - 1; i >= targetStarters; i--) {
+          starters[i].isBench = true;
+        }
       }
     });
   }
@@ -1840,33 +1855,84 @@
             }
           }
 
-          // 2) 현재 화면에 열려 있는 경기(team1 / team2)의 선수 명단도 즉시 동기화 (등번호·골·도움·파울·교체상태 보존!)
+          // 2) 현재 화면에 열려 있는 경기(team1 / team2)의 선수 명단을 제자리(in-place)에서 동기화
+          // - 교체된 출전(5명)/후보(2명) 위치·등번호·기록을 절대 흔들지 않고 바뀐 이름/학번만 정확히 수정
           let activeChanged = false;
           const syncSide = (teamSide, teamName) => {
             const freshRoster = teamRosterMap.get(this.normName(teamName));
             if (!freshRoster || freshRoster.length === 0) return;
 
+            const freshList = freshRoster.slice(0, 8);
             const currentSidePlayers = (State.players || []).filter(p => p.team === teamSide);
-            const otherSidePlayers = (State.players || []).filter(p => p.team !== teamSide);
+            if (currentSidePlayers.length === 0) return;
 
-            const prevNames = currentSidePlayers.map(p => p.name);
-            const nextNames = freshRoster.slice(0, 8).map(p => p.name);
-            if (JSON.stringify(prevNames) === JSON.stringify(nextNames)) return;
+            const usedFreshIdx = new Set();
+            const matchedFreshForCurrent = new Array(currentSidePlayers.length).fill(null);
 
-            const hasAnyStats = currentSidePlayers.some(p => (p.goals || 0) > 0 || (p.assists || 0) > 0 || (p.fouls || 0) > 0 || (p.redCards || 0) > 0);
-            const updatedSide = freshRoster.slice(0, 8).map((rp, idx) => {
-              const prevSameName = currentSidePlayers.find(p => p.name === rp.name);
-              const prevSlot = prevSameName || (hasAnyStats ? currentSidePlayers[idx] : null);
-              if (prevSlot) {
-                return {
-                  ...prevSlot,
-                  name: rp.name,
-                  studentNum: rp.studentNum || '-'
-                };
+            // 1단계: 정확히 같은 이름 매칭
+            currentSidePlayers.forEach((p, ci) => {
+              const fi = freshList.findIndex((rp, idx) => !usedFreshIdx.has(idx) && rp.name === p.name);
+              if (fi !== -1) {
+                usedFreshIdx.add(fi);
+                matchedFreshForCurrent[ci] = freshList[fi];
               }
+            });
+
+            // 2단계: 학번이 같은 선수 매칭 (예: '10110 김규민' -> '10110 박규민' 성/이름 수정)
+            currentSidePlayers.forEach((p, ci) => {
+              if (matchedFreshForCurrent[ci]) return;
+              const pSnum = p.studentNum && p.studentNum !== '-' ? String(p.studentNum).trim() : '';
+              if (!pSnum) return;
+              const fi = freshList.findIndex((rp, idx) => !usedFreshIdx.has(idx) && rp.studentNum && String(rp.studentNum).trim() === pSnum);
+              if (fi !== -1) {
+                usedFreshIdx.add(fi);
+                matchedFreshForCurrent[ci] = freshList[fi];
+              }
+            });
+
+            // 3단계: 남은 미매칭 선수끼리 1:1 매칭 (학번까지 함께 수정된 경우 제자리 교체)
+            currentSidePlayers.forEach((p, ci) => {
+              if (matchedFreshForCurrent[ci]) return;
+              const fi = freshList.findIndex((rp, idx) => !usedFreshIdx.has(idx));
+              if (fi !== -1) {
+                usedFreshIdx.add(fi);
+                matchedFreshForCurrent[ci] = freshList[fi];
+              }
+            });
+
+            // 매칭된 이름/학번을 제자리에서 갱신 (출전/후보 상태, 등번호, 기록 100% 보존!)
+            currentSidePlayers.forEach((p, ci) => {
+              const rp = matchedFreshForCurrent[ci];
+              if (!rp) return;
+              const nextName = rp.name;
+              const nextSnum = rp.studentNum || '-';
+              if (p.name !== nextName || (p.studentNum || '-') !== nextSnum) {
+                const oldName = p.name;
+                p.name = nextName;
+                p.studentNum = nextSnum;
+                // 기존 등번호 레지스트리도 새 이름으로 이관하여 등번호 유지
+                if (typeof p.number === 'number' && p.number > 0) {
+                  JerseyRegistry.set(teamName, nextName, p.number);
+                  p.numberUpdatedAt = Date.now();
+                } else {
+                  const prevReg = JerseyRegistry.get(teamName, oldName);
+                  if (prevReg) {
+                    JerseyRegistry.set(teamName, nextName, prevReg.number);
+                    p.number = prevReg.number;
+                    p.numberUpdatedAt = Date.now();
+                  }
+                }
+                activeChanged = true;
+              }
+            });
+
+            // 시트에 새로 추가된 선수가 있으면 후보(벤치)로 추가
+            freshList.forEach((rp, idx) => {
+              if (usedFreshIdx.has(idx)) return;
               const savedJersey = JerseyRegistry.get(teamName, rp.name);
-              return {
-                id: `t${teamSide}_p${idx + 1}_${Date.now()}_${idx}`,
+              const starterCount = State.players.filter(p => p.team === teamSide && !p.isBench).length;
+              State.players.push({
+                id: `t${teamSide}_p${State.players.length + 1}_${Date.now()}_${idx}`,
                 name: rp.name,
                 studentNum: rp.studentNum || '-',
                 number: savedJersey ? savedJersey.number : (rp.number || rp.slotNumber || (idx + 1)),
@@ -1877,14 +1943,10 @@
                 fouls: 0,
                 redCards: 0,
                 isBanned: false,
-                isBench: idx >= 5
-              };
+                isBench: starterCount >= 5
+              });
+              activeChanged = true;
             });
-
-            State.players = teamSide === '1'
-              ? [...updatedSide, ...otherSidePlayers]
-              : [...otherSidePlayers, ...updatedSide];
-            activeChanged = true;
           };
 
           syncSide('1', State.team1Name);
@@ -1894,8 +1956,8 @@
             normalizeTeamBenchFlags(State.players);
             MatchArchive.saveMatch(State.activeMatchId, buildStateData());
             OperatorManager.render();
-            // 시트 자동 갱신은 로컬에만 반영하고 클라우드로 밀어올려 타 태블릿과 충돌시키지 않음
-            saveState(false, false);
+            // 이름/학번이 실제로 수정된 경우 클라우드에도 반영 (출전/후보·등번호·기록은 그대로 유지됨)
+            saveState(true, true);
           }
         } catch (_) {
           // 일시적 네트워크 오류 무시 후 다음 15초 주기에 자동 재시도
